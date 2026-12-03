@@ -80,7 +80,7 @@
 ```bash
 cd /Users/yyx/Documents/GitHub/sg_ev_aggregator_rl_wt/c
 conda activate evrl_c
-PYTHONPATH=src python -m sg_ev_rl.market.report_price_diagnosis --out reports/c
+PYTHONPATH=src python -m sg_ev_rl.experiments.price_diagnosis --out reports/1_data_market
 python -m pytest tests/market -q
 ```
 

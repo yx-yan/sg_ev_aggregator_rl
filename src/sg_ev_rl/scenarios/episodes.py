@@ -9,7 +9,7 @@ of the episode is cut there, and its energy need is scaled by the share of its p
 time that falls inside the episode. Sessions that arrive before the start are not in the
 episode (the generator drops them).
 
-Session fields follow the common sessions interface (reports/b): segment, battery_kwh,
+Session fields follow the common sessions interface (reports/2_env_services): segment, battery_kwh,
 soc_arrival, soc_target, p_charge_max_kw, p_discharge_max_kw, charger_type, v2g_capable,
 feasible_at_arrival. Energy is battery side; `need_kwh` is what the episode must deliver.
 """

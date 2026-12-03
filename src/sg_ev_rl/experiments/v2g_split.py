@@ -1,6 +1,6 @@
-"""Tables and figures for reports/c/YYYY-MM-DD_v2g_and_split.md.
+"""Tables and figures for reports/1_data_market/YYYY-MM-DD_v2g_and_split.md.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.market.report_v2g_split --out reports/c
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.v2g_split --out reports/1_data_market
 The V2G grid (about 30k small LPs, ~30 s) is cached in the runs directory.
 """
 import argparse
@@ -15,12 +15,12 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 
-from .features import add_relative_price_features
-from .loader import load_market
-from .paths import runs_dir
-from .report_price_diagnosis import INK, INK2, SERIES, SPLIT_ORDER, SURFACE, _style
-from .splits import assign_split
-from .v2g_roughcalc import WINDOWS, regulation_capacity_value, run_grid
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
+from sg_ev_rl.market.features import add_relative_price_features
+from sg_ev_rl.market.loader import load_market
+from sg_ev_rl.market.paths import runs_dir
+from sg_ev_rl.market.splits import SPLIT_ORDER, assign_split
+from sg_ev_rl.market.v2g_roughcalc import WINDOWS, regulation_capacity_value, run_grid
 
 EFFS = [0.90, 0.85, 0.80]
 DEGS = [0.0, 0.03, 0.06, 0.10, 0.15]
@@ -83,7 +83,7 @@ def feature_shift(m: pd.DataFrame) -> pd.DataFrame:
 def fig_v2g(tab: pd.DataFrame, path: Path):
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.6), sharey=True, facecolor=SURFACE)
     for ax, w in zip(axes, WINDOWS, strict=True):
-        _style(ax)
+        style_axes(ax)
         for i, sp in enumerate(SPLIT_ORDER):
             s = tab.loc[(w, BASE_EFF, slice(None), sp), "s_per_ev_year_60kwh"]
             ax.plot(DEGS, s.values, color=SERIES[i], lw=2, marker="o", ms=4, label=sp.replace("_", " "))
@@ -104,7 +104,7 @@ def fig_v2g(tab: pd.DataFrame, path: Path):
 
 def fig_weeks(w: pd.DataFrame, threshold: float, path: Path):
     fig, ax = plt.subplots(figsize=(9, 3.4), facecolor=SURFACE)
-    _style(ax)
+    style_axes(ax)
     x = w.index.to_timestamp()
     for i, sp in enumerate(SPLIT_ORDER):
         sel = w["split"] == sp
@@ -122,7 +122,7 @@ def fig_weeks(w: pd.DataFrame, threshold: float, path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/c"))
+    ap.add_argument("--out", type=Path, default=Path("reports/1_data_market"))
     ap.add_argument("--recompute", action="store_true")
     args = ap.parse_args()
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"
@@ -130,7 +130,7 @@ def main():
     tab_dir.mkdir(parents=True, exist_ok=True)
 
     m = load_market()
-    cache = runs_dir() / "v2g_grid.parquet"
+    cache = runs_dir("market") / "v2g_grid.parquet"
     if args.recompute or not cache.exists():
         grid = run_grid(m, EFFS, DEGS)
         grid["split"] = assign_split(grid["date"])

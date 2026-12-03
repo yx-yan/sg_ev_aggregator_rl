@@ -36,7 +36,7 @@
 | 目标 SoC | AC 0.9；DC 0.8 |
 | 充电效率（电网 → 电池） | 0.92（2026-11-11 补充） |
 
-**需求电量**（电池侧）= min(（目标 SoC − 到达 SoC）× 电池容量, 充电效率 × 实际功率 × 停留时长 [× DC 降功率系数])。因此每个 session 单独看都能充满，AC 长停留的车有较大的调度灵活性，DC 几乎没有。占用数据里没有 SoC，所以哪些车"充不满"、需求电量多大，都由这些假设决定；量级检查见 `reports/b/2026-11-11_env_lp.md`。
+**需求电量**（电池侧）= min(（目标 SoC − 到达 SoC）× 电池容量, 充电效率 × 实际功率 × 停留时长 [× DC 降功率系数])。因此每个 session 单独看都能充满，AC 长停留的车有较大的调度灵活性，DC 几乎没有。占用数据里没有 SoC，所以哪些车"充不满"、需求电量多大，都由这些假设决定；量级检查见 `reports/2_env_services/2026-11-11_env_lp.md`。
 
 **接入仿真器**：`to_sessions()` 把 session 映射到半小时时段，只要和某个时段有重叠就算在场；超出仿真时长的 session 在末端截断，电量按剩余时间封顶。
 
@@ -44,7 +44,7 @@
 
 ## 样本外检验（2026-09-09..10-24，全岛 11,878 个端口）
 
-脚本：`python -m sg_ev_rl.scenarios.report_public_sessions`。表：`tables/public_sessions_check.csv`、`public_sessions_by_zone.csv`、`public_sessions_occupancy_profile.csv`。
+脚本：`python -m sg_ev_rl.experiments.public_sessions`。表：`tables/public_sessions_check.csv`、`public_sessions_by_zone.csv`、`public_sessions_occupancy_profile.csv`。
 
 | | AC 工作日 | AC 周末 | DC 工作日 | DC 周末 |
 | --- | --- | --- | --- | --- |

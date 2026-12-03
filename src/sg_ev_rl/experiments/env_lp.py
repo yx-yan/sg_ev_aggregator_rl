@@ -1,9 +1,9 @@
 """Benchmarks B1, B2 and the perfect-foresight LP on the charge-only environment, plus the LP replay check.
 
-Writes tables and figures for reports/b/YYYY-MM-DD_env_lp.md. Uses the train and validation
+Writes tables and figures for reports/2_env_services/YYYY-MM-DD_env_lp.md. Uses the train and validation
 splits only (7-day episodes, back to back). B2's percentile p is chosen on validation.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.scheduling.report_env_lp --out reports/b
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.env_lp --out reports/2_env_services
 """
 import argparse
 import json
@@ -16,16 +16,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
 from sg_ev_rl.market.features import add_relative_price_features
 from sg_ev_rl.market.loader import load_market
-from sg_ev_rl.market.report_price_diagnosis import INK, INK2, SERIES, SURFACE, _style
 from sg_ev_rl.scenarios import public_charging as pc
 from sg_ev_rl.scenarios.episodes import build_episode, episode_starts, seed_for
+from sg_ev_rl.scheduling import fleet_rules as R
+from sg_ev_rl.scheduling.lp import solve_charge_lp
 from sg_ev_rl.settlement.report import settle_episode
 from sg_ev_rl.sim.fleet_env import EnvConfig
-
-from . import fleet_rules as R
-from .lp import solve_charge_lp
 
 N_DAYS = 7
 P_GRID = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -76,7 +75,7 @@ def vs_b1_mean(df: pd.DataFrame, policy: str) -> float:
 def fig_relative(df: pd.DataFrame, b2: str, path: Path):
     base = df[df["policy"] == "B1_uncontrolled"].set_index(["split", "episode"])["energy_cost_sgd"]
     fig, ax = plt.subplots(figsize=(10, 3.8), facecolor=SURFACE)
-    _style(ax)
+    style_axes(ax)
     names = [(b2, "B2 price threshold"), ("LP_aggregate_llf", "LP profile via LLF"),
              ("LP_per_ev_replay", "LP per EV (bound)")]
     for k, (pol, label) in enumerate(names):
@@ -98,7 +97,7 @@ def fig_relative(df: pd.DataFrame, b2: str, path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/b"))
+    ap.add_argument("--out", type=Path, default=Path("reports/2_env_services"))
     ap.add_argument("--n-ports", type=int, default=100)
     args = ap.parse_args()
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"

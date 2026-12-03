@@ -4,7 +4,7 @@ from pathlib import Path
 
 DEFAULT_RESEARCH_ROOT = "/Users/yyx/Library/CloudStorage/OneDrive-NanyangTechnologicalUniversity/Research"
 # Run outputs stay in the repo but out of Git (see .gitignore)
-DEFAULT_RUNS_DIR = Path(__file__).resolve().parents[3] / "runs" / "c"
+DEFAULT_RUNS_ROOT = Path(__file__).resolve().parents[3] / "runs"
 
 
 def research_root() -> Path:
@@ -28,5 +28,6 @@ def raw_market_dir() -> Path:
     return datasets_dir() / "raw" / "sg_grid_market"
 
 
-def runs_dir() -> Path:
-    return Path(os.environ.get("SG_RUNS_DIR_C", DEFAULT_RUNS_DIR))
+def runs_dir(name: str) -> Path:
+    """Run outputs of one kind: "market" (cached grids) or "ppo" (trained models and logs)."""
+    return Path(os.environ.get("SG_RUNS_ROOT", DEFAULT_RUNS_ROOT)) / name

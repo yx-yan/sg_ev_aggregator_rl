@@ -1,10 +1,10 @@
 """Interruptible load in the environment: rule baselines, LP bound and LP replay, plus an activation stress test.
 
-Same episodes as report_env_lp (100 public ports, 7-day episodes, train and validation). Rules offer
+Same episodes as experiments/env_lp.py (100 public ports, 7-day episodes, train and validation). Rules offer
 all the IL their dispatched load can back (b = 1). B2's percentile p is re-chosen on validation for
 net cost (energy cost minus IL revenue).
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.scheduling.report_env_il --out reports/b
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.env_il --out reports/2_env_services
 """
 import argparse
 import json
@@ -16,11 +16,10 @@ from sg_ev_rl.market.features import add_relative_price_features
 from sg_ev_rl.market.loader import load_market
 from sg_ev_rl.scenarios import public_charging as pc
 from sg_ev_rl.scenarios.episodes import build_episode, episode_starts, seed_for
+from sg_ev_rl.scheduling import fleet_rules as R
+from sg_ev_rl.scheduling.service_lp import ServiceConfig, solve_service_lp
 from sg_ev_rl.settlement.report import settle_episode
 from sg_ev_rl.sim.fleet_env import EnvConfig
-
-from . import fleet_rules as R
-from .service_lp import ServiceConfig, solve_service_lp
 
 N_DAYS, N_PORTS = 7, 100
 P_GRID = [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1.0]  # p = 1 is B1 with IL
@@ -51,7 +50,7 @@ def run_episode(ep, k) -> list[dict]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/b"))
+    ap.add_argument("--out", type=Path, default=Path("reports/2_env_services"))
     args = ap.parse_args()
     tab_dir = args.out / "tables"
     tab_dir.mkdir(parents=True, exist_ok=True)

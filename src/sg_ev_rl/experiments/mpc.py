@@ -1,10 +1,10 @@
 """B4 rolling MPC against the rules, PPO and the LP bounds, on the PPO report's episodes.
 
-Same episodes as reports/d/2026-11-11_ppo_il.md (300 public ports, 7-day episodes, 12 validation
+Same episodes as reports/3_controllers/2026-11-11_ppo_il.md (300 public ports, 7-day episodes, 12 validation
 weeks and 8 train weeks, seeded as in rl.common.fixed_episodes). Baselines are recomputed and must
 match the stored PPO tables, which shows the episodes are the same; PPO rows are read from those tables.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.scheduling.report_mpc --out reports/d
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.mpc --out reports/3_controllers
 """
 import argparse
 import json
@@ -14,12 +14,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from sg_ev_rl.experiments.ppo import N_TRAIN_EPS
 from sg_ev_rl.forecast.prices import METHODS, PriceForecast
 from sg_ev_rl.rl.common import baselines, fixed_episodes, load_context, rl_env_config
-from sg_ev_rl.rl.report_rl import N_TRAIN_EPS
+from sg_ev_rl.scheduling.mpc import CONTROLS, RollingMPC, run_mpc
 from sg_ev_rl.settlement.report import settle_episode
-
-from .mpc import CONTROLS, RollingMPC, run_mpc
 
 N_PORTS, N_DAYS = 300, 7
 ORDER = ["B1_uncontrolled", "B1_il", "B2_p0.9_il", "PPO_mean",
@@ -77,7 +76,7 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/d"))
+    ap.add_argument("--out", type=Path, default=Path("reports/3_controllers"))
     args = ap.parse_args()
     tab_dir = args.out / "tables"
     tab_dir.mkdir(parents=True, exist_ok=True)

@@ -1,10 +1,11 @@
-"""Out-of-sample check of the public-charging session generator, for reports/c/YYYY-MM-DD_public_sessions.md.
+"""Out-of-sample check of the public-charging session generator,
+for reports/1_data_market/YYYY-MM-DD_public_sessions.md.
 
 The profile is calibrated on 2026-10-26..11-09; generated sessions on every public port
 are compared with the observed pseudo sessions of 2026-09-09..10-24 (complete days of the
 real-scenario validation period).
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.scenarios.report_public_sessions --out reports/c
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.public_sessions --out reports/1_data_market
 """
 import argparse
 import json
@@ -19,9 +20,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import ks_2samp
 
-from sg_ev_rl.market.report_price_diagnosis import INK, INK2, SERIES, SURFACE, _style
-
-from . import public_charging as pc
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
+from sg_ev_rl.scenarios import public_charging as pc
 
 CHECK_START, CHECK_DAYS = date(2026, 9, 9), 46
 
@@ -67,7 +67,7 @@ def fig_occupancy(prof: pd.DataFrame, path: Path):
     for i, c in enumerate(pc.CURRENTS):
         for j, dt in enumerate(pc.DAY_TYPES):
             ax = axes[i, j]
-            _style(ax)
+            style_axes(ax)
             for k, name in enumerate(("observed", "generated")):
                 y = prof.loc[(name, c, dt)] * 100
                 ax.plot(y.index / 2, y.values, color=SERIES[k], lw=2, label=name)
@@ -87,7 +87,7 @@ def fig_occupancy(prof: pd.DataFrame, path: Path):
 def fig_duration(g: pd.DataFrame, r: pd.DataFrame, path: Path):
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), facecolor=SURFACE)
     for ax, c in zip(axes, pc.CURRENTS, strict=True):
-        _style(ax)
+        style_axes(ax)
         for k, (name, s) in enumerate((("observed", r), ("generated", g))):
             d = np.sort(s.loc[s["current"] == c, "duration_min"].to_numpy() / 60)
             ax.plot(d, np.arange(1, len(d) + 1) / len(d), color=SERIES[k], lw=2, label=name)
@@ -104,7 +104,7 @@ def fig_duration(g: pd.DataFrame, r: pd.DataFrame, path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/c"))
+    ap.add_argument("--out", type=Path, default=Path("reports/1_data_market"))
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"

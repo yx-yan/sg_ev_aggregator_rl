@@ -1,14 +1,15 @@
 """Service-value table (SCENARIO STUDY) for a portfolio of public ports.
 
-Main line = services open to EV aggregations in Singapore today (reports/b/2026-11-11_sg_service_eligibility.md):
+Main line = services open to EV aggregations in Singapore today
+(reports/2_env_services/2026-11-11_sg_service_eligibility.md):
 smart charging and interruptible load (IL, paid the contingency reserve price CONRESA). Regulation and
 V2G are future scenarios (VPP framework). There is no peak tariff for this setting, so peak shaving is
 only studied as a sensitivity, with the assumed tariff applied to every scenario of that case.
 
-Weeks are the Monday-Sunday weeks labelled in reports/c/tables/weeks_labelled.csv, train and
+Weeks are the Monday-Sunday weeks labelled in reports/1_data_market/tables/weeks_labelled.csv, train and
 validation only.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.scheduling.report_services --out reports/b
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.services --out reports/2_env_services
 """
 import argparse
 import json
@@ -22,19 +23,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
 from sg_ev_rl.market.features import add_relative_price_features
 from sg_ev_rl.market.loader import load_market
-from sg_ev_rl.market.report_price_diagnosis import INK, INK2, SERIES, SURFACE, _style
 from sg_ev_rl.scenarios import public_charging as pc
 from sg_ev_rl.scenarios.episodes import DT_H, build_episode, seed_for
-
-from . import fleet_rules as R
-from .service_lp import ServiceConfig, peak_window, solve_service_lp
+from sg_ev_rl.scheduling import fleet_rules as R
+from sg_ev_rl.scheduling.service_lp import ServiceConfig, peak_window, solve_service_lp
 
 N_PORTS, N_DAYS = 100, 7
 BASE_V2G_SHARE = 0.5
 IL_MIN_MW = 0.1  # minimum to participate directly in NEMS
-WEEKS_CSV = Path("reports/c/tables/weeks_labelled.csv")
+WEEKS_CSV = Path("reports/1_data_market/tables/weeks_labelled.csv")
 SOC_CASES = {
     "low": pc.VehicleAssumptions(arrival_soc_ac=(0.1, 0.5), arrival_soc_dc=(0.05, 0.3)),
     "mid": pc.VehicleAssumptions(),
@@ -131,7 +131,7 @@ def fig_components(t: pd.DataFrame, path: Path):
     names = [s for s in SCENARIOS[1:] if s in t.index.get_level_values(-1)]
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), facecolor=SURFACE, sharey=True)
     for ax, regime in zip(axes, ["normal", "spike"], strict=True):
-        _style(ax)
+        style_axes(ax)
         sub = t.loc[regime]
         s1 = sub.loc["S1_uncontrolled"]
         x = np.arange(len(names))
@@ -165,7 +165,7 @@ def fig_components(t: pd.DataFrame, path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/b"))
+    ap.add_argument("--out", type=Path, default=Path("reports/2_env_services"))
     ap.add_argument("--sens-every", type=int, default=4, help="sensitivity on every k-th week plus all spike weeks")
     args = ap.parse_args()
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"
