@@ -1,6 +1,6 @@
 """Load the merged half-hourly market table and check its time grid.
 
-Timestamp convention (verified in reports/c/2026-11-09_price_diagnosis.md): EMC period p of
+Timestamp convention (verified in reports/1_data_market/2026-11-09_price_diagnosis.md): EMC period p of
 trading date D covers [D + (p-1)*30 min, D + p*30 min) SGT. The table's `timestamp` column is
 the END of that interval. Use `interval_start` to align with a simulator step that starts at t.
 """

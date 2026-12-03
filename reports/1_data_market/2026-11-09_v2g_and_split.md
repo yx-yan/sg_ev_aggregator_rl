@@ -122,6 +122,6 @@
 ```bash
 cd /Users/yyx/Documents/GitHub/sg_ev_aggregator_rl_wt/c
 conda activate evrl_c
-PYTHONPATH=src python -m sg_ev_rl.market.report_v2g_split --out reports/c   # 加 --recompute 重算约 3 万个 LP，约 30 秒
+PYTHONPATH=src python -m sg_ev_rl.experiments.v2g_split --out reports/1_data_market   # 加 --recompute 重算约 3 万个 LP，约 30 秒
 python -m pytest tests/market -q
 ```

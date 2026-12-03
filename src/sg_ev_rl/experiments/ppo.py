@@ -1,8 +1,8 @@
 """Compare trained PPO seeds with the baselines on the same validation episodes, plus a few train episodes.
 
-Writes tables and figures for reports/d/YYYY-MM-DD_ppo_il.md. Reads models from the runs directory.
+Writes tables and figures for reports/3_controllers/YYYY-MM-DD_ppo_il.md. Reads models from the runs directory.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.rl.report_rl --config configs/rl/ppo_il.yaml --out reports/d
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.ppo --config configs/rl/ppo_il.yaml --out reports/3_controllers
 """
 import argparse
 import json
@@ -17,14 +17,13 @@ import pandas as pd
 import yaml
 from stable_baselines3 import PPO
 
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
 from sg_ev_rl.market.paths import runs_dir
-from sg_ev_rl.market.report_price_diagnosis import INK, INK2, SERIES, SURFACE, _style
+from sg_ev_rl.rl.common import baselines, fixed_episodes, load_context, rl_env_config, run_policy
 from sg_ev_rl.scenarios.episodes import DT_H
 from sg_ev_rl.scheduling import fleet_rules as R
 from sg_ev_rl.scheduling.service_lp import ServiceConfig, solve_service_lp
 from sg_ev_rl.sim.fleet_env import FleetEnv
-
-from .common import baselines, fixed_episodes, load_context, rl_env_config, run_policy
 
 N_TRAIN_EPS = 8
 ORDER = ["B1_uncontrolled", "B1_il", "B2_p0.9_il", "PPO_mean", "LP_il_aggregate_llf", "LP_il_per_ev"]
@@ -55,7 +54,7 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
 
 def fig_learning(logs: dict, base: pd.Series, path: Path):
     fig, ax = plt.subplots(figsize=(9, 3.8), facecolor=SURFACE)
-    _style(ax)
+    style_axes(ax)
     for k, lg in enumerate(logs.values()):
         ax.plot(lg["timesteps"] / 1e6, lg["val_net_per_port_day"], color=SERIES[0], lw=1.5,
                 alpha=0.5 + 0.25 * (k == 0), label="PPO seeds" if k == 0 else None)
@@ -89,7 +88,7 @@ def fig_day(model, ep, env_cfg, path: Path, day: int = 2):
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 5.5), sharex=True, facecolor=SURFACE,
                                  gridspec_kw={"height_ratios": [1, 2]})
     for ax in (a1, a2):
-        _style(ax)
+        style_axes(ax)
     a1.plot(hours, ep.usep[sl], color=INK2, lw=1.5, label="USEP")
     a1.plot(hours, ep.contingency_reserve_price[sl] * 5, color=SERIES[3], lw=1.5, label="contingency reserve x5")
     a1.set_ylabel("S$/MWh", color=INK2)
@@ -108,13 +107,13 @@ def fig_day(model, ep, env_cfg, path: Path, day: int = 2):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", type=Path, default=Path("configs/rl/ppo_il.yaml"))
-    ap.add_argument("--out", type=Path, default=Path("reports/d"))
+    ap.add_argument("--out", type=Path, default=Path("reports/3_controllers"))
     args = ap.parse_args()
     cfg = yaml.safe_load(args.config.read_text())
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"
     fig_dir.mkdir(parents=True, exist_ok=True)
     tab_dir.mkdir(parents=True, exist_ok=True)
-    run_root = runs_dir().parent / "d"
+    run_root = runs_dir("ppo")
     env_cfg = rl_env_config(**cfg["env"])
 
     ctx = load_context()

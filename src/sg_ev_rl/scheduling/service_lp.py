@@ -1,7 +1,7 @@
 """Perfect-foresight LP with V2G, regulation, interruptible load and peak shaving (service-value study).
 
 Which services are open to EV aggregations in Singapore today is set out in
-reports/b/2026-11-11_sg_service_eligibility.md: interruptible load (IL, paid the contingency
+reports/2_env_services/2026-11-11_sg_service_eligibility.md: interruptible load (IL, paid the contingency
 reserve price) and demand response are; regulation and V2G are future scenarios.
 SCENARIO STUDY: activation profiles and the peak-shaving price are assumptions (see ServiceConfig).
 

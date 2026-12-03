@@ -1,6 +1,6 @@
-"""Build the figures and tables for reports/c/YYYY-MM-DD_price_diagnosis.md.
+"""Build the figures and tables for reports/1_data_market/YYYY-MM-DD_price_diagnosis.md.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.market.report_price_diagnosis --out reports/c
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.price_diagnosis --out reports/1_data_market
 """
 import argparse
 import json
@@ -12,25 +12,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from . import diagnostics as d
-from .loader import load_market
-from .raw_check import compare_months, tpc_flags
-from .splits import SPLITS
-
-INK, INK2, MUTED, SURFACE, GRID = "#0b0b0b", "#52514e", "#8a8984", "#fcfcfb", "#e6e5e0"
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # validated categorical slots 1-4
-SPLIT_ORDER = ["train", "validation", "test", "real_validation"]
-
-
-def _style(ax):
-    ax.set_facecolor(SURFACE)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(MUTED)
-    ax.tick_params(colors=INK2, labelsize=9)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
+from sg_ev_rl.experiments.style import INK, INK2, MUTED, SERIES, SURFACE, style_axes
+from sg_ev_rl.market import diagnostics as d
+from sg_ev_rl.market.loader import load_market
+from sg_ev_rl.market.raw_check import compare_months, tpc_flags
+from sg_ev_rl.market.splits import SPLIT_ORDER, SPLITS
 
 
 def _split_bands(ax, x_of_date, labels=True):
@@ -50,7 +36,7 @@ def fig_monthly(month_tab: pd.DataFrame, path: Path):
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, height_ratios=[2, 1],
                                  facecolor=SURFACE)
     for ax, labels in ((a1, True), (a2, False)):
-        _style(ax)
+        style_axes(ax)
         _split_bands(ax, lambda t: t, labels)
     a1.plot(x, month_tab["median"], color=SERIES[0], lw=2, marker="o", ms=4, label="median")
     a1.plot(x, month_tab["mean"], color=SERIES[1], lw=2, marker="o", ms=4, label="mean")
@@ -72,7 +58,7 @@ def fig_hourly(m: pd.DataFrame, path: Path):
     prof = m.groupby(["day_type", "split", "start_hour"])["usep_price"].median()
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True, facecolor=SURFACE)
     for ax, day_type in zip(axes, ["weekday", "weekend"], strict=True):
-        _style(ax)
+        style_axes(ax)
         for i, name in enumerate(SPLIT_ORDER):
             s = prof.loc[(day_type, name)]
             ax.plot(s.index, s.values, color=SERIES[i], lw=2, label=name.replace("_", " "))
@@ -95,7 +81,7 @@ def fig_drivers(drv: pd.DataFrame, path: Path):
     lines = [("usep_median", "USEP median"), ("demand_gross_mean_mw", "gross demand (mean)"),
              ("regulation_median", "regulation price median"), ("solar_mean_mw", "solar (mean)")]
     fig, ax = plt.subplots(figsize=(9, 4), facecolor=SURFACE)
-    _style(ax)
+    style_axes(ax)
     _split_bands(ax, lambda t: t)
     for i, (col, label) in enumerate(lines):
         y = drv[col] / base[col] * 100
@@ -112,7 +98,7 @@ def fig_drivers(drv: pd.DataFrame, path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/c"))
+    ap.add_argument("--out", type=Path, default=Path("reports/1_data_market"))
     args = ap.parse_args()
     fig_dir = args.out / "figures"
     tab_dir = args.out / "tables"

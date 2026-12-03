@@ -8,7 +8,7 @@ Physics per EV: battery need e_i decreases by eta * x_i, where x_i is grid energ
 the step, 0 <= x_i <= p_max_i * avail_i,t * dt. Unmet energy is counted when an EV leaves
 (its last step with availability). Energy cost = USEP * sum_i x_i.
 
-Interruptible load (IL, contingency reserve; see reports/b/2026-11-11_sg_service_eligibility.md):
+Interruptible load (IL, contingency reserve; see reports/2_env_services/2026-11-11_sg_service_eligibility.md):
 after dispatch, each EV can offer up to
 
     q_max_i = min(x_i / dt, (cap_after_i - e_after_i / eta) / T_act)

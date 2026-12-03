@@ -14,6 +14,7 @@ SPLITS = {
     # Overlaps the charger-occupancy logs; used only to check trained policies with real sessions.
     "real_validation": (date(2026, 9, 4), date(2026, 10, 25)),
 }
+SPLIT_ORDER = list(SPLITS)
 
 # Data on or after this date may not be used for tuning, model choice or service choice.
 TUNING_CUTOFF = date(2026, 4, 1)

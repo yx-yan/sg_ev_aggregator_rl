@@ -1,6 +1,7 @@
 """Final evaluation for the dissertation: every controller on the same episodes of train, validation and test.
 
-Frozen setting (reports/d): 300 public ports, 7-day episodes, smart charging + interruptible load, copper plate.
+Frozen setting (reports/3_controllers): 300 public ports, 7-day episodes, smart charging + interruptible
+load, copper plate.
   train_sample  8 fixed 2025 weeks (as in the PPO report)
   validation    the 12 fixed 2026 Q1 weeks (also used to pick PPO checkpoints, so slightly optimistic for PPO)
   test          every back-to-back week from 2026-04-01 to 2026-09-03; never used for any choice
@@ -10,7 +11,7 @@ Controllers: B1 uncontrolled (+IL), B2 price threshold p=0.9 + IL, B4 rolling MP
 ablation) with 3 seeds each, and two bounds: MPC with perfect prices (aggregate) and the per-EV LP.
 Wall time per decision is recorded for the compute-cost KPI.
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.report_final --out reports/final
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.final --out reports/4_final
 """
 import argparse
 import json
@@ -37,7 +38,7 @@ KPIS = {"net_per_port_day": "net_cost_per_port_day_sgd", "energy_per_port_day": 
 
 
 def load_ppo(config_dir: Path) -> dict:
-    root = runs_dir().parent / "d"
+    root = runs_dir("ppo")
     out = {}
     for label, stem in PPO_RUNS.items():
         cfg = yaml.safe_load((config_dir / f"{stem}.yaml").read_text())
@@ -94,7 +95,7 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path("reports/final"))
+    ap.add_argument("--out", type=Path, default=Path("reports/4_final"))
     ap.add_argument("--configs", type=Path, default=Path("configs/rl"))
     args = ap.parse_args()
     tab_dir = args.out / "tables"

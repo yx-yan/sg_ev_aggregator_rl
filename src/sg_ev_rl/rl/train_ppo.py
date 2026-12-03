@@ -67,7 +67,7 @@ def main():
     args = ap.parse_args()
     cfg = yaml.safe_load(args.config.read_text())
     steps = args.timesteps or cfg["total_timesteps"]
-    out = runs_dir().parent / "d" / f"{args.config.stem}_seed{args.seed}"
+    out = runs_dir("ppo") / f"{args.config.stem}_seed{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(json.dumps({**cfg, "seed": args.seed, "total_timesteps": steps}, indent=2))
 

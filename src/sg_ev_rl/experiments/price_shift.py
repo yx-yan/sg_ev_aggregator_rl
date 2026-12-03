@@ -5,7 +5,7 @@ Every controller runs on the same episodes:
   train_sample    8 fixed 2025 weeks
   train_conres_x2 the same 2025 weeks with the reserve price doubled (a synthetic shift; no test data)
 
-Run:  PYTHONPATH=src python -m sg_ev_rl.rl.report_shift --out reports/d
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.price_shift --out reports/3_controllers
 """
 import argparse
 import json
@@ -19,12 +19,11 @@ import pandas as pd
 import yaml
 from stable_baselines3 import PPO
 
+from sg_ev_rl.experiments.ppo import N_TRAIN_EPS
+from sg_ev_rl.experiments.style import INK, INK2, SERIES, SURFACE, style_axes
 from sg_ev_rl.market.paths import runs_dir
-from sg_ev_rl.market.report_price_diagnosis import INK, INK2, SERIES, SURFACE, _style
+from sg_ev_rl.rl.common import baselines, fixed_episodes, load_context, rl_env_config, run_policy
 from sg_ev_rl.scenarios.episodes import scale_prices
-
-from .common import baselines, fixed_episodes, load_context, rl_env_config, run_policy
-from .report_rl import N_TRAIN_EPS
 
 CONFIGS = {"v2": "ppo_il_v2", "v3_noscale": "ppo_il_v3_noscale", "v3": "ppo_il_v3"}
 BASELINES = ["B1_uncontrolled", "B1_il", "B2_p0.9_il", "LP_il_aggregate_llf", "LP_il_per_ev"]
@@ -34,7 +33,7 @@ def load_runs(config_dir: Path):
     out = {}
     for label, stem in CONFIGS.items():
         cfg = yaml.safe_load((config_dir / f"{stem}.yaml").read_text())
-        root = runs_dir().parent / "d"
+        root = runs_dir("ppo")
         out[label] = {"cfg": cfg, "env": rl_env_config(**cfg["env"]),
                       "models": {s: PPO.load(root / f"{stem}_seed{s}" / "best_model", device="cpu")
                                  for s in cfg["seeds"]},
@@ -67,7 +66,7 @@ def summarise(base: pd.DataFrame, ppo: pd.DataFrame) -> pd.DataFrame:
 
 def fig_learning(runs, base_val: pd.Series, path: Path):
     fig, ax = plt.subplots(figsize=(9, 3.8), facecolor=SURFACE)
-    _style(ax)
+    style_axes(ax)
     for k, (label, r) in enumerate(runs.items()):
         for j, lg in enumerate(r["logs"].values()):
             ax.plot(lg["timesteps"] / 1e6, lg["val_net_per_port_day"], color=SERIES[k], lw=1.5, alpha=0.7,
@@ -89,7 +88,7 @@ def fig_learning(runs, base_val: pd.Series, path: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--configs", type=Path, default=Path("configs/rl"))
-    ap.add_argument("--out", type=Path, default=Path("reports/d"))
+    ap.add_argument("--out", type=Path, default=Path("reports/3_controllers"))
     args = ap.parse_args()
     fig_dir, tab_dir = args.out / "figures", args.out / "tables"
     fig_dir.mkdir(parents=True, exist_ok=True)
