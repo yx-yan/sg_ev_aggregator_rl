@@ -40,7 +40,7 @@ def test_last_week_falls_back_to_last_day():
     forecast = PriceForecast(market, method="last_week", cols=(PRICE,))
 
     # Jan 2 00:30 - 7 days = Dec 26 00:30, which is absent.
-    # Jan 2 00:30 - 1 day = Jan 1 00:30, which costs 30.
+    # Jan 2 00:30 - 1 day = Jan 1 00:30, which has price 30.
     np.testing.assert_array_equal(forecast.predict(PRICE, now, steps), [30.0])
 
 
@@ -52,5 +52,5 @@ def test_last_day_falls_back_to_price_at_now():
     forecast = PriceForecast(market, method="last_day", cols=(PRICE,))
 
     # Jan 1 00:30 - 1 day = Dec 31 00:30, which is absent.
-    # Jan 1 00:30 - 30 minutes = Jan 1 00:00 (now), which costs 90.
+    # Jan 1 00:30 - 30 minutes = Jan 1 00:00 (now), which has price 90.
     np.testing.assert_array_equal(forecast.predict(PRICE, now, steps), [90.0])
