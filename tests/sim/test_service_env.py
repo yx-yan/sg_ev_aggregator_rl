@@ -92,7 +92,8 @@ def test_uncontrolled_baseline_is_the_dr_baseline_and_earns_no_services(ep):
 def test_lp_replay_matches_lp_without_random_requests(market):
     ep = add_requests(base_episode(market), replace(NO_EARLY, il_call_prob=0.0, reg_sd=0.0), seed=2)
     assert ep.dr_event.any()
-    core, res = lp_perfect(ep, CFG)
+    cfg = replace(CFG, peak_cap_kw_per_port=1.0)  # a cap low enough that the tariff binds on any platform
+    core, res = lp_perfect(ep, cfg)
     k = settle_service(core)
     days = ep.n_steps / 48
     assert k["net_cost_per_port_day_sgd"] * ep.n_ports * days == pytest.approx(res.total_cost_sgd, rel=1e-6)
