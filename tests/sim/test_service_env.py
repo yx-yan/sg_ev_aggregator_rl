@@ -89,16 +89,22 @@ def test_uncontrolled_baseline_is_the_dr_baseline_and_earns_no_services(ep):
     assert k["unmet_kwh"] < UNMET_TOL
 
 
-def test_lp_replay_matches_lp_without_random_requests(market):
+@pytest.mark.parametrize("variant", ["peak_and_dr", "v2g"])
+def test_lp_replay_matches_lp_without_random_requests(market, variant):
+    """Replay equals the LP objective; each variant makes sure the path it covers is exercised on any platform."""
     ep = add_requests(base_episode(market), replace(NO_EARLY, il_call_prob=0.0, reg_sd=0.0), seed=2)
     assert ep.dr_event.any()
-    cfg = replace(CFG, peak_cap_kw_per_port=1.0)  # a cap low enough that the tariff binds on any platform
+    cfg = (replace(CFG, peak_cap_kw_per_port=1.0) if variant == "peak_and_dr"  # a cap that always binds
+           else replace(CFG, peak=False, deg_cost_sgd_per_kwh=0.0))  # V2G worth using whatever the LP's tie-breaks
     core, res = lp_perfect(ep, cfg)
     k = settle_service(core)
     days = ep.n_steps / 48
     assert k["net_cost_per_port_day_sgd"] * ep.n_ports * days == pytest.approx(res.total_cost_sgd, rel=1e-6)
-    assert res.dr_value_sgd != 0 and res.peak_cost_sgd > 0 and res.discharge.sum() > 0
     assert k["unmet_kwh"] < UNMET_TOL
+    if variant == "peak_and_dr":
+        assert res.peak_cost_sgd > 0 and res.dr_value_sgd != 0
+    else:
+        assert res.discharge.sum() > 0
 
 
 def test_more_services_never_cost_more_in_the_lp(market):
