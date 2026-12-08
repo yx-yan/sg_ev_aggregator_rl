@@ -1,0 +1,30 @@
+# Full-service scenario (sim/service_env.py): V2G, IL, regulation, DR, peak tariff; constraint handling M2.
+# PPO settings as ppo_il_v3 (scale-free price features + price-level randomisation), 4-d action, 5M steps.
+n_ports: 300
+episode_days: 7
+total_timesteps: 5000000
+n_envs: 8
+eval_every_steps: 100000     # summed over all envs
+seeds: [0, 1, 2]
+env:
+  method: M2
+  reward_scale_sgd: 20.0
+  unmet_penalty_sgd_per_kwh: 1.0    # reward only, on on-time unmet energy
+  shortfall_penalty_sgd_per_kwh: 1.0  # reward only, on IL / regulation shortfall
+# constraint budgets, kWh per step for the 300-port fleet (also used for checkpoint choice in every method)
+budgets:
+  unmet: 0.05                # ~17 kWh a week, 0.03 % of the energy delivered
+  shortfall: 0.05
+ppo:
+  learning_rate: 0.0003
+  n_steps: 2048              # per env
+  batch_size: 512
+  n_epochs: 10
+  gamma: 0.995
+  gae_lambda: 0.95
+  ent_coef: 0.0
+  net_arch: [128, 128]
+norm_reward: true
+price_scale:
+  usep: [0.7, 1.6]
+  conres: [0.4, 2.5]

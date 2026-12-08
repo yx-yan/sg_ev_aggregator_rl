@@ -50,6 +50,11 @@ class Episode:
     conres_fc_ratio: np.ndarray | None = None  # last-week profile forecast of the next 12 h / trailing mean
     usep_ratio_7d: np.ndarray | None = None
     usep_fc_ratio: np.ndarray | None = None
+    # service requests (scenarios/requests.py); None = no requests, availability as declared
+    avail_declared: np.ndarray | None = None  # what the driver declared at arrival; `avail` is what happens
+    il_call: np.ndarray | None = None  # bool per step: the IL offer is activated
+    reg_signal: np.ndarray | None = None  # regulation deployment per step, share of the offer, -1..1
+    dr_event: np.ndarray | None = None  # bool per step: demand response event (announced day-ahead)
 
     @property
     def p_max(self) -> np.ndarray:
