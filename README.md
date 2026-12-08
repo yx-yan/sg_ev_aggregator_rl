@@ -6,6 +6,12 @@ Reinforcement learning-based coordination of electric vehicle aggregators for gr
 
 An EV aggregator schedules fleet charging and discharging to balance electricity cost, battery degradation and travel needs while providing frequency regulation, peak shaving and demand response. RL agents are compared against rule-based and optimisation (MPC) baselines in the same simulator and with the same KPIs.
 
+## Thesis coordination update (2026-12-04)
+
+The final train/validation/test evaluation already exists in `reports/4_final/tables/` (8/12/22 weekly episodes). Older status rows and dated report next-step lists below describe earlier stages: MPC, relative-feature/price-randomisation trials, and final test evaluation have already been run. A validated shift fix has **not** been achieved. The final-test net cost is S$6.3315/port/day for profile7 aggregate MPC, versus S$6.6281 for PPO v2 and S$6.5094 for PPO v3; these are stored results, not a new run in this onboarding.
+
+The canonical Chinese project context, plan, progress, decisions and file index live in [Master Thesis/docs](</Users/yyx/Library/CloudStorage/OneDrive-NanyangTechnologicalUniversity/Master Thesis/docs/PROJECT_CONTEXT.md>). The sole manuscript is `Master Thesis/Thesis.docx`; its body still contains template examples. The user confirmed the current smart-charging + IL scope (supervisor acceptance pending), with a 9 December progress draft and an end-of-December complete draft target. This repository's `AGENTS.md` routes future agents to that context.
+
 ## Approach
 
 - **Aggregate action, rule-based dispatch.** The agent sets one fleet-level power setpoint per 30-minute market period; a dispatch layer (least-laxity-first) splits it across vehicles. This keeps the action space independent of fleet size.

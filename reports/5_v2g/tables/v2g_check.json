@@ -1,0 +1,124 @@
+{
+  "n_ports": 300,
+  "episode_days": 7,
+  "v2g_share_of_ac_sessions": 0.5,
+  "scenario_seeds": "rl_eval",
+  "mpc_forecast": "profile7",
+  "mpc_control": "per_ev",
+  "mpc_degs": [
+    0.03,
+    0.06,
+    0.1
+  ],
+  "lp_degs": [
+    0.0,
+    0.03,
+    0.06,
+    0.1,
+    0.15
+  ],
+  "base_deg": 0.06,
+  "env": {
+    "eta_charge": 0.92,
+    "unmet_penalty_sgd_per_kwh": 1.0,
+    "reward_scale_sgd": 10.0,
+    "safety_layer": true,
+    "dispatch_priority": "llf",
+    "il_activation_h": 0.5,
+    "il_activation_prob": 0.0,
+    "action_mode": "absolute",
+    "relative_prices": false,
+    "eta_discharge": 0.92,
+    "deg_cost_sgd_per_kwh": 0.06,
+    "soc_min": 0.2,
+    "soc_max": 0.95
+  },
+  "commit": "233ad0a6fa5af0d7d9242c2da0ec25ed7f76abae",
+  "src_dirty": true,
+  "episodes": {
+    "validation": [
+      "2026-01-01",
+      "2026-01-08",
+      "2026-01-15",
+      "2026-01-22",
+      "2026-01-29",
+      "2026-02-05",
+      "2026-02-12",
+      "2026-02-19",
+      "2026-02-26",
+      "2026-03-05",
+      "2026-03-12",
+      "2026-03-19"
+    ],
+    "test": [
+      "2026-04-01",
+      "2026-04-08",
+      "2026-04-15",
+      "2026-04-22",
+      "2026-04-29",
+      "2026-05-06",
+      "2026-05-13",
+      "2026-05-20",
+      "2026-05-27",
+      "2026-06-03",
+      "2026-06-10",
+      "2026-06-17",
+      "2026-06-24",
+      "2026-07-01",
+      "2026-07-08",
+      "2026-07-15",
+      "2026-07-22",
+      "2026-07-29",
+      "2026-08-05",
+      "2026-08-12",
+      "2026-08-19",
+      "2026-08-26"
+    ]
+  },
+  "timing": {
+    "validation": {
+      "MPC_c": {
+        "wall_s": 37.79397066599995,
+        "decisions": 4032,
+        "ms_per_decision": 9.37
+      },
+      "MPC_v2g_deg0.03": {
+        "wall_s": 45.132818999001756,
+        "decisions": 4032,
+        "ms_per_decision": 11.19
+      },
+      "MPC_v2g_deg0.06": {
+        "wall_s": 44.97701129400048,
+        "decisions": 4032,
+        "ms_per_decision": 11.16
+      },
+      "MPC_v2g_deg0.10": {
+        "wall_s": 44.81645770799878,
+        "decisions": 4032,
+        "ms_per_decision": 11.12
+      }
+    },
+    "test": {
+      "MPC_c": {
+        "wall_s": 63.8272502090058,
+        "decisions": 7392,
+        "ms_per_decision": 8.63
+      },
+      "MPC_v2g_deg0.03": {
+        "wall_s": 78.16322079100246,
+        "decisions": 7392,
+        "ms_per_decision": 10.57
+      },
+      "MPC_v2g_deg0.06": {
+        "wall_s": 77.81424179300666,
+        "decisions": 7392,
+        "ms_per_decision": 10.53
+      },
+      "MPC_v2g_deg0.10": {
+        "wall_s": 78.04532370600464,
+        "decisions": 7392,
+        "ms_per_decision": 10.56
+      }
+    }
+  }
+}

@@ -13,14 +13,17 @@ Per plugged-in (EV i, step t), all energies in kWh per step and grid side unless
 
     l_it = l_i,t-1 + eta_c c_it - d_it / eta_d,   l before arrival = soc_arrival * B
     l at the EV's last step = soc_arrival * B + need_i (target met exactly)
-    soc_min B <= l_it <= soc_max B   (widened to the arrival / target level when needed)
+    soc_min B <= l_it <= soc_max B   (widened to the arrival / target level when needed; an optional
+                                       session column soc_floor replaces soc_arrival in the widening,
+                                       so a rolling re-plan keeps the bound of the original arrival)
     regulation:  r dt + c - d <= p_max a dt,  r dt - c + d <= p_dis a dt,
                  l + alpha eta_c r dt <= l_max,  l - alpha r dt / eta_d >= l_min
     IL:          q dt <= c                                  only load being drawn can be interrupted
                  q T_act + (target - l_it) / eta_c <= cap_after_it
                      an activation of T_act hours can be made up before departure; cap_after is
-                     the grid energy the EV could still take after step t (charge only, so the
-                     energy still to come equals (target - l) / eta_c)
+                     the grid energy the EV could still take after step t. With V2G the bound is
+                     still sufficient: after an activation the EV can cancel any later discharge
+                     and charge (target - l) / eta_c + q T_act from what is left
 
     min  sum usep/1000 (c - d) + deg/eta_d d - reg_price/1000 r dt - conres_price/1000 q dt
          + peak_price (c - d) in the peak window
@@ -115,8 +118,6 @@ def solve_service_lp(ep: Episode, cfg: ServiceConfig = ServiceConfig(),
                      fixed_charge: np.ndarray | None = None) -> ServiceResult:
     """`fixed_charge` (n_sessions, n_steps) pins the charging schedule, e.g. to the uncontrolled one,
     so that only service offers are optimised."""
-    if cfg.interruptible_load and cfg.v2g:
-        raise NotImplementedError("IL is modelled for charge-only fleets")
     s = ep.sessions
     i_idx, t_idx = np.nonzero(ep.avail > 0)  # row-major: each EV's steps are consecutive
     n = len(i_idx)
@@ -124,7 +125,8 @@ def solve_service_lp(ep: Episode, cfg: ServiceConfig = ServiceConfig(),
     batt = s["battery_kwh"].to_numpy(float)
     l0 = s["soc_arrival"].to_numpy(float) * batt
     target = l0 + ep.need_kwh
-    lmin = np.minimum(cfg.soc_min * batt, l0)
+    floor = s["soc_floor"].to_numpy(float) * batt if "soc_floor" in s else l0
+    lmin = np.minimum(cfg.soc_min * batt, floor)
     lmax = np.maximum(cfg.soc_max * batt, target)
     first = np.r_[True, i_idx[1:] != i_idx[:-1]]
     last = np.r_[i_idx[1:] != i_idx[:-1], True]

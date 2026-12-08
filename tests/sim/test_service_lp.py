@@ -95,6 +95,6 @@ def test_interruptible_load_on_a_pinned_schedule(ep):
     assert res.il_revenue_sgd >= 0
 
 
-def test_interruptible_load_needs_charge_only(ep):
-    with pytest.raises(NotImplementedError):
-        solve_service_lp(ep, ServiceConfig(interruptible_load=True, v2g=True))
+def test_interruptible_load_with_v2g_is_offered_only_on_charging(ep):
+    res = solve_service_lp(ep, ServiceConfig(interruptible_load=True, v2g=True))
+    assert (res.il_kw * 0.5 <= res.charge + 1e-6).all()

@@ -1,4 +1,4 @@
-"""Copper-plate, charge-only fleet environment on the half-hourly market grid.
+"""Copper-plate fleet environment on the half-hourly market grid (charge only, V2G for per-EV schedules).
 
 FleetCore holds the physics and settlement; every controller goes through it:
 rule baselines and LP replay call `step_energy` / `step_schedule` directly, the RL agent
@@ -17,6 +17,14 @@ kW, i.e. no more than it is drawing, and only what it could make up before depar
 activation of T_act hours (the same bound as in scheduling/service_lp.py). The fleet offers a share
 of sum q_max_i and is paid CONRESA * offer * dt. Activations are rare and not in the data; they are
 drawn with an assumed probability per step (0 by default) and cut each EV's charging by its offer.
+
+V2G (scenario, scheduled controllers only): `step_schedule` also takes a per-EV discharge d_i (grid side,
+kWh), 0 <= d_i <= p_dis_i * avail_i,t * dt for V2G-capable EVs. The battery level
+l_i = l_arrival_i + need_i - e_i then moves by eta_c x_i - d_i / eta_d and must stay inside
+[min(soc_min B, l_arrival), max(soc_max B, target)], the same bounds as scheduling/service_lp.py.
+Energy cost = USEP * sum_i (x_i - d_i). Battery degradation is charged on the energy taken out of the
+battery for V2G, deg_cost * d_i / eta_d (a throughput cost; charging the driver's own need is not counted).
+The Gym wrapper (RL agent) stays charge only.
 """
 from dataclasses import dataclass, field
 
@@ -42,11 +50,18 @@ class EnvConfig:
     il_activation_prob: float = 0.0  # ASSUMPTION: chance that an IL offer is activated in a step
     action_mode: str = "absolute"  # "absolute": P = u * fleet_kw; "envelope": u spans [E_min, E_max] of the step
     relative_prices: bool = False  # add scale-free price features (Episode.conres_pct_7d ...) to obs
+    # V2G scenario (step_schedule with a discharge only); defaults match scheduling/service_lp.ServiceConfig
+    eta_discharge: float = 0.92  # ASSUMPTION
+    deg_cost_sgd_per_kwh: float = 0.06  # ASSUMPTION: per kWh taken out of the battery for V2G
+    soc_min: float = 0.2  # ASSUMPTION: floor kept for the driver
+    soc_max: float = 0.95
 
 
 @dataclass
 class StepLog:
-    energy_kwh: list = field(default_factory=list)  # grid energy per step
+    energy_kwh: list = field(default_factory=list)  # net grid energy per step (import - V2G export)
+    discharge_kwh: list = field(default_factory=list)  # V2G export, grid side
+    deg_cost_sgd: list = field(default_factory=list)
     cost_sgd: list = field(default_factory=list)
     unmet_kwh: list = field(default_factory=list)  # counted at departure
     e_min: list = field(default_factory=list)
@@ -67,6 +82,15 @@ class FleetCore:
         self.avail_after = np.cumsum(self.avail[:, ::-1], axis=1)[:, ::-1] - self.avail
         self.last = episode.last_step
         self.remaining = episode.need_kwh.copy()
+        s = episode.sessions
+        self.batt = s["battery_kwh"].to_numpy(float)
+        self.l_arrival = s["soc_arrival"].to_numpy(float) * self.batt
+        self.target = self.l_arrival + episode.need_kwh
+        self.l_min = np.minimum(cfg.soc_min * self.batt, self.l_arrival)
+        self.l_max = np.maximum(cfg.soc_max * self.batt, self.target)
+        v2g = s["v2g_capable"].to_numpy(bool) if "v2g_capable" in s else np.zeros(len(s), bool)
+        self.p_dis = np.where(v2g, s["p_discharge_max_kw"].to_numpy(float), 0.0) if v2g.any() else np.zeros(len(s))
+        self.discharge = np.zeros_like(self.avail)  # V2G export per EV and step, grid side
         self.t = 0
         self.log = StepLog()
         self.schedule = np.zeros_like(self.avail)  # grid energy per EV and step
@@ -92,27 +116,51 @@ class FleetCore:
         q = float(np.clip(il_share, 0, 1)) * self.il_max(x)
         return self._apply(x, env, energy_kwh, q)
 
-    def step_schedule(self, x: np.ndarray, il_kw: np.ndarray | None = None) -> dict:
-        """Apply a per-EV grid-energy schedule (and IL offer) for this step (LP replay); limits are checked."""
+    def step_schedule(self, x: np.ndarray, il_kw: np.ndarray | None = None,
+                      discharge: np.ndarray | None = None) -> dict:
+        """Apply a per-EV grid-energy schedule (and IL offer, V2G discharge) for this step (LP replay, per-EV
+        MPC); limits are checked. Without a discharge, charging is capped at the remaining need (charge only);
+        with one, at the battery ceiling instead, so a V2G EV may charge to discharge later."""
         env = self.envelope()
         cap_now = self.p_max * self.avail[:, self.t] * DT_H
-        if (x < -TOL).any() or (x > cap_now + TOL).any() or (x > env.upper + TOL).any():
+        upper = env.upper
+        d = np.zeros_like(x)
+        if discharge is not None:
+            d = np.asarray(discharge, float)
+            if (d < -TOL).any() or (d > self.p_dis * self.avail[:, self.t] * DT_H + TOL).any():
+                raise ValueError(f"discharge violates V2G limits at step {self.t}")
+            d = np.clip(d, 0, None)
+            level = self.target - self.remaining
+            upper = np.clip(np.minimum(cap_now, (self.l_max - level + d / self.cfg.eta_discharge)
+                                       / self.cfg.eta_charge), 0, None)
+        if (x < -TOL).any() or (x > cap_now + TOL).any() or (x > upper + TOL).any():
             raise ValueError(f"schedule violates EV limits at step {self.t}")
-        x = np.clip(x, 0, env.upper)
+        x = np.clip(x, 0, upper)
+        if discharge is not None:
+            after = self.target - self.remaining + self.cfg.eta_charge * x - d / self.cfg.eta_discharge
+            if (after < self.l_min - 1e-5).any():
+                raise ValueError(f"discharge takes a battery below its floor at step {self.t}")
         q = np.zeros_like(x) if il_kw is None else np.asarray(il_kw, float)
-        if (q < -TOL).any() or (q > self.il_max(x) + 1e-5).any():
+        if (q < -TOL).any() or (q > self.il_max(x, d) + 1e-5).any():
             raise ValueError(f"IL offer exceeds what the load can back at step {self.t}")
-        return self._apply(x, env, float(x.sum()), np.clip(q, 0, None))
+        return self._apply(x, env, float(x.sum() - d.sum()), np.clip(q, 0, None), d)
 
-    def il_max(self, x: np.ndarray) -> np.ndarray:
-        """Largest IL offer per EV (kW) given this step's dispatch x."""
+    def il_max(self, x: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
+        """Largest IL offer per EV (kW) given this step's dispatch x (and V2G discharge d)."""
         cap_after = self.p_max * self.avail_after[:, self.t] * DT_H
-        after = np.clip(self.remaining - self.cfg.eta_charge * x, 0, None)
+        after = self.remaining - self.cfg.eta_charge * x
+        if d is None:
+            after = np.clip(after, 0, None)
+        else:
+            # a V2G EV may sit above its target (charged to discharge later); that headroom also backs IL
+            after = after + d / self.cfg.eta_discharge
         makeup = (cap_after - after / self.cfg.eta_charge) / self.cfg.il_activation_h
         return np.clip(np.minimum(x / DT_H, makeup), 0, None)
 
-    def _apply(self, x: np.ndarray, env: Envelope, setpoint: float, q: np.ndarray) -> dict:
+    def _apply(self, x: np.ndarray, env: Envelope, setpoint: float, q: np.ndarray,
+               d: np.ndarray | None = None) -> dict:
         t = self.t
+        d = np.zeros_like(x) if d is None else d
         activated = bool(q.sum() > 0 and self.rng.random() < self.cfg.il_activation_prob)
         if activated:
             x = x - q * min(self.cfg.il_activation_h, DT_H)
@@ -120,18 +168,23 @@ class FleetCore:
         self.log.il_kw.append(float(q.sum()))
         self.log.il_revenue_sgd.append(il_rev)
         self.log.il_activated.append(activated)
-        self.remaining = self.remaining - self.cfg.eta_charge * x
+        self.remaining = self.remaining - self.cfg.eta_charge * x + d / self.cfg.eta_discharge
         self.schedule[:, t] = x
+        self.discharge[:, t] = d
         leaving = self.last == t
         unmet = float(np.clip(self.remaining[leaving], 0, None).sum())
-        e = float(x.sum())
+        e = float(x.sum() - d.sum())
         cost = self.ep.usep[t] * e / 1000
+        dis = float(d.sum())
+        deg = dis / self.cfg.eta_discharge * self.cfg.deg_cost_sgd_per_kwh
         for k, v in (("energy_kwh", e), ("cost_sgd", cost), ("unmet_kwh", unmet), ("e_min", env.e_min),
-                     ("e_max", env.e_max), ("setpoint_kwh", setpoint)):
+                     ("e_max", env.e_max), ("setpoint_kwh", setpoint), ("discharge_kwh", dis),
+                     ("deg_cost_sgd", deg)):
             getattr(self.log, k).append(v)
         self.t += 1
         return {"energy_kwh": e, "cost_sgd": cost, "unmet_kwh": unmet, "e_min": env.e_min, "e_max": env.e_max,
-                "il_kw": float(q.sum()), "il_revenue_sgd": il_rev, "il_activated": activated}
+                "il_kw": float(q.sum()), "il_revenue_sgd": il_rev, "il_activated": activated,
+                "discharge_kwh": dis, "deg_cost_sgd": deg}
 
 
 class FleetEnv(gym.Env):
