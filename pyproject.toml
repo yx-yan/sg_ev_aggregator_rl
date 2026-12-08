@@ -39,4 +39,5 @@ select = ["E", "F", "I", "B", "UP"]
 # frozen dataclasses are safe as argument defaults
 extend-immutable-calls = ["sg_ev_rl.market.v2g_roughcalc.Battery", "sg_ev_rl.scenarios.public_charging.VehicleAssumptions",
                          "sg_ev_rl.sim.fleet_env.EnvConfig",
-                         "sg_ev_rl.scheduling.service_lp.ServiceConfig"]
+                         "sg_ev_rl.scheduling.service_lp.ServiceConfig",
+                         "sg_ev_rl.scenarios.requests.RequestConfig", "sg_ev_rl.sim.service_env.ServiceEnvConfig"]

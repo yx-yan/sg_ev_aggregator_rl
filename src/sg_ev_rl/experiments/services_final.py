@@ -1,0 +1,143 @@
+"""Full-service scenario: every controller on the same validation and test episodes, with the KPIs of the brief.
+
+Controllers (scheduling/service_control.py, rl/train_service.py):
+    B1_uncontrolled, B2_rules, MPC_profile7 (+ a charge-only twin MPC_profile7_noV2G for the value of V2G),
+    PPO_M1 / PPO_M2 / PPO_M3 (3 seeds each), LP_perfect (+ LP_perfect_noV2G)
+KPIs (sim/service_env.settle_service): cost and its parts, service reliability, flexibility, battery use, driver
+outcomes; plus decision time per step and training time. Test weeks are used for nothing but this table.
+
+Run:  PYTHONPATH=src python -m sg_ev_rl.experiments.services_final --out reports/6_services
+"""
+import argparse
+import json
+import time
+from dataclasses import replace
+from pathlib import Path
+
+import pandas as pd
+import yaml
+from stable_baselines3 import PPO
+
+from sg_ev_rl.forecast.prices import PriceForecast
+from sg_ev_rl.market.paths import runs_dir
+from sg_ev_rl.rl.common import load_context
+from sg_ev_rl.rl.service_common import env_config, run_service_policy, service_episodes
+from sg_ev_rl.scheduling.service_control import (
+    FORECAST_COLS,
+    ServiceMPC,
+    b1_uncontrolled,
+    b2_rules,
+    lp_perfect,
+    run_mpc,
+)
+from sg_ev_rl.sim.service_env import ServiceEnvConfig, settle_service
+
+N_PORTS, N_DAYS = 300, 7
+METHODS = {"PPO_M1": "ppo_services_m1", "PPO_M2": "ppo_services_m2", "PPO_M3": "ppo_services_m3"}
+ORDER = ["B1_uncontrolled", "B2_rules", "MPC_profile7_noV2G", "MPC_profile7", "PPO_M1", "PPO_M2", "PPO_M3",
+         "LP_perfect_noV2G", "LP_perfect"]
+SHOW = ["net_cost_per_port_day_sgd", "energy_cost_per_port_day_sgd", "il_revenue_per_port_day_sgd",
+        "reg_revenue_per_port_day_sgd", "dr_value_per_port_day_sgd", "peak_cost_per_port_day_sgd",
+        "deg_cost_per_port_day_sgd", "nondelivery_per_port_day_sgd", "lost_sales_per_port_day_sgd",
+        "il_reliability", "reg_reliability", "dr_reliability", "flex_kw", "il_mw", "reg_mw", "peak_kw",
+        "cap_exceed_kwh_per_day", "v2g_export_per_port_day_kwh", "v2g_efc_per_v2g_session", "unmet_ontime_kwh",
+        "unmet_early_kwh", "sessions_met_share"]
+
+
+def timed(fn):
+    t0 = time.perf_counter()
+    out = fn()
+    return out, time.perf_counter() - t0
+
+
+def run_split(ctx, eps, cfg: ServiceEnvConfig, models: dict) -> tuple[pd.DataFrame, dict]:
+    rows, timing = [], {}
+
+    def add(name, k, ep, kpis, wall, seed=pd.NA):
+        rows.append({"episode": k, "start": ep.start, "policy": name, "seed": seed, **kpis})
+        tm = timing.setdefault(name, {"wall_s": 0.0, "decisions": 0})
+        tm["wall_s"] += wall
+        tm["decisions"] += ep.n_steps
+
+    fc = PriceForecast(ctx.market, "profile7", cols=FORECAST_COLS)
+    no_v2g = replace(cfg, v2g=False)
+    for k, ep in enumerate(eps):
+        for name, fn in (("B1_uncontrolled", lambda ep=ep: b1_uncontrolled(ep, cfg)),
+                         ("B2_rules", lambda ep=ep: b2_rules(ep, cfg)),
+                         ("MPC_profile7", lambda ep=ep: run_mpc(ep, ServiceMPC(fc, cfg))),
+                         ("MPC_profile7_noV2G", lambda ep=ep: run_mpc(ep, ServiceMPC(fc, no_v2g))),
+                         ("LP_perfect", lambda ep=ep: lp_perfect(ep, cfg)[0]),
+                         ("LP_perfect_noV2G", lambda ep=ep: lp_perfect(ep, no_v2g)[0])):
+            core, wall = timed(fn)
+            add(name, k, ep, settle_service(core), wall)
+        for label, (mcfg, seeds) in models.items():
+            for s, m in seeds.items():
+                kp, wall = timed(lambda m=m, ep=ep, mcfg=mcfg: run_service_policy(
+                    lambda o: m.predict(o, deterministic=True)[0], ep, mcfg))
+                add(label, k, ep, kp, wall, s)
+        print(f"  episode {k} {ep.start} done", flush=True)
+    for tm in timing.values():
+        tm["ms_per_decision"] = round(1000 * tm["wall_s"] / tm["decisions"], 3)
+    return pd.DataFrame(rows), timing
+
+
+def summarise(df: pd.DataFrame) -> pd.DataFrame:
+    """Mean over episodes; PPO averaged over seeds, with the spread of the per-seed means of net cost."""
+    per = df.groupby(["policy", "seed"], dropna=False)[SHOW].mean()
+    t = per.groupby("policy").mean()
+    t["net_seed_std"] = per.groupby("policy")["net_cost_per_port_day_sgd"].std(ddof=0).fillna(0.0)
+    b1 = t.loc["B1_uncontrolled", "net_cost_per_port_day_sgd"]
+    t["saving_vs_b1_pct"] = 100 * (b1 - t["net_cost_per_port_day_sgd"]) / b1
+    return t.loc[[n for n in ORDER if n in t.index]]
+
+
+def load_models(config_dir: Path, which) -> dict:
+    out = {}
+    for label, stem in METHODS.items():
+        if which and label not in which:
+            continue
+        c = yaml.safe_load((config_dir / f"{stem}.yaml").read_text())
+        seeds = {}
+        for s in c["seeds"]:
+            p = runs_dir("ppo") / f"{stem}_seed{s}" / "best_model.zip"
+            if p.exists():
+                seeds[s] = PPO.load(p, device="cpu")
+        if seeds:
+            out[label] = (env_config(c["env"]), seeds)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=Path("reports/6_services"))
+    ap.add_argument("--configs", type=Path, default=Path("configs/rl"))
+    ap.add_argument("--splits", nargs="+", default=["validation", "test"])
+    ap.add_argument("--methods", nargs="*", default=None)
+    args = ap.parse_args()
+    tab = args.out / "tables"
+    tab.mkdir(parents=True, exist_ok=True)
+    ctx = load_context()
+    cfg = env_config()
+    models = load_models(args.configs, args.methods)
+    train = {}
+    for label, stem in METHODS.items():
+        for f in sorted(runs_dir("ppo").glob(f"{stem}_seed*/train_summary.json")):
+            train.setdefault(label, []).append(json.loads(f.read_text())["train_minutes"])
+    meta = {"env": cfg.__dict__, "models": {k: sorted(v[1]) for k, v in models.items()},
+            "train_minutes": train, "timing": {}, "episodes": {}}
+    for split in args.splits:
+        eps = service_episodes(ctx, split, N_PORTS, N_DAYS)
+        meta["episodes"][split] = [str(ep.start) for ep in eps]
+        print(split, len(eps), "episodes", flush=True)
+        df, meta["timing"][split] = run_split(ctx, eps, cfg, models)
+        df.to_csv(tab / f"services_{split}_episodes.csv", index=False)
+        t = summarise(df)
+        t.round(4).to_csv(tab / f"services_{split}_summary.csv")
+        with pd.option_context("display.width", 250, "display.max_columns", 40):
+            print(t[["net_cost_per_port_day_sgd", "saving_vs_b1_pct", "net_seed_std", "unmet_ontime_kwh",
+                     "dr_reliability", "peak_kw"]].round(3), flush=True)
+    (tab / "services_check.json").write_text(json.dumps(meta, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()

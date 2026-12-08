@@ -1,0 +1,197 @@
+{
+  "env": {
+    "method": "M2",
+    "v2g": true,
+    "il": true,
+    "regulation": true,
+    "dr": true,
+    "peak": true,
+    "eta_charge": 0.92,
+    "eta_discharge": 0.92,
+    "deg_cost_sgd_per_kwh": 0.06,
+    "soc_min": 0.2,
+    "soc_max": 0.95,
+    "il_activation_h": 0.5,
+    "reg_energy_ratio": 1.0,
+    "dr_depth": 0.3,
+    "dr_price_sgd_per_kwh": 0.5,
+    "dr_penalty_sgd_per_kwh": 0.5,
+    "peak_cap_kw_per_port": 2.5,
+    "peak_price_sgd_per_kwh": 0.3,
+    "nondelivery_sgd_per_kwh": 1.0,
+    "lost_sales_sgd_per_kwh": 0.6,
+    "unmet_penalty_sgd_per_kwh": 1.0,
+    "shortfall_penalty_sgd_per_kwh": 0.0,
+    "reward_scale_sgd": 20.0
+  },
+  "models": {
+    "PPO_M1": [
+      0,
+      1,
+      2
+    ],
+    "PPO_M2": [
+      0,
+      1,
+      2
+    ],
+    "PPO_M3": [
+      0,
+      1,
+      2
+    ]
+  },
+  "train_minutes": {
+    "PPO_M1": [
+      305.4,
+      305.5,
+      305.5
+    ],
+    "PPO_M2": [
+      315.4,
+      315.5,
+      315.6
+    ],
+    "PPO_M3": [
+      305.5,
+      306.0,
+      305.2
+    ]
+  },
+  "timing": {
+    "validation": {
+      "B1_uncontrolled": {
+        "wall_s": 0.8096734159953485,
+        "decisions": 4032,
+        "ms_per_decision": 0.201
+      },
+      "B2_rules": {
+        "wall_s": 1.1772041239964892,
+        "decisions": 4032,
+        "ms_per_decision": 0.292
+      },
+      "MPC_profile7": {
+        "wall_s": 116.09074974898977,
+        "decisions": 4032,
+        "ms_per_decision": 28.792
+      },
+      "MPC_profile7_noV2G": {
+        "wall_s": 96.45959325100193,
+        "decisions": 4032,
+        "ms_per_decision": 23.924
+      },
+      "LP_perfect": {
+        "wall_s": 15.93139925200012,
+        "decisions": 4032,
+        "ms_per_decision": 3.951
+      },
+      "LP_perfect_noV2G": {
+        "wall_s": 13.192484291001165,
+        "decisions": 4032,
+        "ms_per_decision": 3.272
+      },
+      "PPO_M1": {
+        "wall_s": 5.264273790999141,
+        "decisions": 12096,
+        "ms_per_decision": 0.435
+      },
+      "PPO_M2": {
+        "wall_s": 6.209567085985327,
+        "decisions": 12096,
+        "ms_per_decision": 0.513
+      },
+      "PPO_M3": {
+        "wall_s": 5.438534667995555,
+        "decisions": 12096,
+        "ms_per_decision": 0.45
+      }
+    },
+    "test": {
+      "B1_uncontrolled": {
+        "wall_s": 1.4696495849930216,
+        "decisions": 7392,
+        "ms_per_decision": 0.199
+      },
+      "B2_rules": {
+        "wall_s": 2.1759942499993485,
+        "decisions": 7392,
+        "ms_per_decision": 0.294
+      },
+      "MPC_profile7": {
+        "wall_s": 191.67881145599677,
+        "decisions": 7392,
+        "ms_per_decision": 25.931
+      },
+      "MPC_profile7_noV2G": {
+        "wall_s": 159.48358779398768,
+        "decisions": 7392,
+        "ms_per_decision": 21.575
+      },
+      "LP_perfect": {
+        "wall_s": 28.17855521299498,
+        "decisions": 7392,
+        "ms_per_decision": 3.812
+      },
+      "LP_perfect_noV2G": {
+        "wall_s": 22.929678707001585,
+        "decisions": 7392,
+        "ms_per_decision": 3.102
+      },
+      "PPO_M1": {
+        "wall_s": 9.912816038995516,
+        "decisions": 22176,
+        "ms_per_decision": 0.447
+      },
+      "PPO_M2": {
+        "wall_s": 11.48498912199284,
+        "decisions": 22176,
+        "ms_per_decision": 0.518
+      },
+      "PPO_M3": {
+        "wall_s": 9.7697923300002,
+        "decisions": 22176,
+        "ms_per_decision": 0.441
+      }
+    }
+  },
+  "episodes": {
+    "validation": [
+      "2026-01-01",
+      "2026-01-08",
+      "2026-01-15",
+      "2026-01-22",
+      "2026-01-29",
+      "2026-02-05",
+      "2026-02-12",
+      "2026-02-19",
+      "2026-02-26",
+      "2026-03-05",
+      "2026-03-12",
+      "2026-03-19"
+    ],
+    "test": [
+      "2026-04-01",
+      "2026-04-08",
+      "2026-04-15",
+      "2026-04-22",
+      "2026-04-29",
+      "2026-05-06",
+      "2026-05-13",
+      "2026-05-20",
+      "2026-05-27",
+      "2026-06-03",
+      "2026-06-10",
+      "2026-06-17",
+      "2026-06-24",
+      "2026-07-01",
+      "2026-07-08",
+      "2026-07-15",
+      "2026-07-22",
+      "2026-07-29",
+      "2026-08-05",
+      "2026-08-12",
+      "2026-08-19",
+      "2026-08-26"
+    ]
+  }
+}
