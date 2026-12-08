@@ -1,0 +1,387 @@
+diff --git a/README.md b/README.md
+index 95a31f0..7e5a898 100644
+--- a/README.md
++++ b/README.md
+@@ -6,6 +6,12 @@ Reinforcement learning-based coordination of electric vehicle aggregators for gr
+ 
+ An EV aggregator schedules fleet charging and discharging to balance electricity cost, battery degradation and travel needs while providing frequency regulation, peak shaving and demand response. RL agents are compared against rule-based and optimisation (MPC) baselines in the same simulator and with the same KPIs.
+ 
++## Thesis coordination update (2026-12-04)
++
++The final train/validation/test evaluation already exists in `reports/4_final/tables/` (8/12/22 weekly episodes). Older status rows and dated report next-step lists below describe earlier stages: MPC, relative-feature/price-randomisation trials, and final test evaluation have already been run. A validated shift fix has **not** been achieved. The final-test net cost is S$6.3315/port/day for profile7 aggregate MPC, versus S$6.6281 for PPO v2 and S$6.5094 for PPO v3; these are stored results, not a new run in this onboarding.
++
++The canonical Chinese project context, plan, progress, decisions and file index live in [Master Thesis/docs](</Users/yyx/Library/CloudStorage/OneDrive-NanyangTechnologicalUniversity/Master Thesis/docs/PROJECT_CONTEXT.md>). The sole manuscript is `Master Thesis/Thesis.docx`; its body still contains template examples. The user confirmed the current smart-charging + IL scope (supervisor acceptance pending), with a 9 December progress draft and an end-of-December complete draft target. This repository's `AGENTS.md` routes future agents to that context.
++
+ ## Approach
+ 
+ - **Aggregate action, rule-based dispatch.** The agent sets one fleet-level power setpoint per 30-minute market period; a dispatch layer (least-laxity-first) splits it across vehicles. This keeps the action space independent of fleet size.
+diff --git a/src/sg_ev_rl/rl/common.py b/src/sg_ev_rl/rl/common.py
+index 6126c2d..58ce227 100644
+--- a/src/sg_ev_rl/rl/common.py
++++ b/src/sg_ev_rl/rl/common.py
+@@ -59,9 +59,10 @@ def train_sampler(ctx: Context, n_ports: int, n_days: int, split: str = "train",
+ 
+ 
+ def fixed_episodes(ctx: Context, split: str, n_ports: int, n_days: int, scenario: str = "rl_eval",
+-                   limit: int | None = None) -> list[Episode]:
++                   limit: int | None = None, v2g_share: float = 0.0) -> list[Episode]:
++    """`v2g_share` only flags V2G-capable sessions: the sessions themselves do not depend on it."""
+     return [build_episode(ctx.profile, ctx.market, start, n_days, n_ports, ctx.ports,
+-                          seed=seed_for(scenario, split, k), scenario=scenario)
++                          seed=seed_for(scenario, split, k), scenario=scenario, v2g_share=v2g_share)
+             for k, start in enumerate(episode_starts(split, n_days)[:limit])]
+ 
+ 
+diff --git a/src/sg_ev_rl/scheduling/mpc.py b/src/sg_ev_rl/scheduling/mpc.py
+index 74331eb..6f48244 100644
+--- a/src/sg_ev_rl/scheduling/mpc.py
++++ b/src/sg_ev_rl/scheduling/mpc.py
+@@ -16,6 +16,10 @@ Two ways to apply the plan:
+                the same action interface as the RL agent, so this is its direct optimisation rival
+     per_ev     the plan's per-EV charge and IL offers are applied as they are (FleetCore.step_schedule)
+ 
++V2G scenario (v2g=True, per_ev only, since the aggregate action is charge only): the LP may also discharge
++V2G-capable EVs, with the degradation cost, efficiency and SoC bounds of the EnvConfig; V2G EVs whose
++need is already met stay in the plan, since they can still trade.
++
+ The LP has no coupling between EVs (no fleet import cap), so with perfect prices the per-EV MPC
+ reproduces the perfect-foresight LP exactly (Bellman); tests/sim/test_mpc.py checks this.
+ With forecasts, future prices come from the market table, so episodes whose prices were rescaled
+@@ -44,32 +48,39 @@ class MPCStats:
+ 
+ 
+ class RollingMPC:
+-    def __init__(self, forecast: PriceForecast, control: str = "aggregate"):
++    def __init__(self, forecast: PriceForecast, control: str = "aggregate", v2g: bool = False):
+         if control not in CONTROLS:
+             raise ValueError(f"unknown control {control!r}, expected one of {CONTROLS}")
+-        self.forecast, self.control = forecast, control
+-        self.name = f"B4_mpc_{forecast.method}_{control}"
++        if v2g and control != "per_ev":
++            raise ValueError("V2G needs per_ev control: the aggregate action is charge only")
++        self.forecast, self.control, self.v2g = forecast, control, v2g
++        self.name = f"B4_mpc_{forecast.method}_{control}" + ("_v2g" if v2g else "")
+         self.stats = MPCStats()
+ 
+-    def plan(self, core: FleetCore) -> tuple[np.ndarray, np.ndarray]:
+-        """Per-EV grid energy (kWh) and IL offer (kW) for the current step."""
++    def plan(self, core: FleetCore) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
++        """Per-EV grid energy (kWh), IL offer (kW) and V2G discharge (kWh, grid side) for the current step."""
+         ep, t, cfg = core.ep, core.t, core.cfg
+         n = len(ep.sessions)
+-        x, q = np.zeros(n), np.zeros(n)
+-        idx = np.flatnonzero((core.avail[:, t] > 0) & (core.remaining > TOL))
++        x, q, d = np.zeros(n), np.zeros(n), np.zeros(n)
++        active = core.remaining > TOL
++        if self.v2g:
++            active |= core.p_dis > 0
++        idx = np.flatnonzero((core.avail[:, t] > 0) & active)
+         if not len(idx):
+-            return x, q
++            return x, q, d
+         end = int(core.last[idx].max()) + 1
+         sub = self._sub_episode(core, idx, end)
+         t0 = time.perf_counter()
+-        res = solve_service_lp(sub, ServiceConfig(interruptible_load=True, eta_charge=cfg.eta_charge,
+-                                                  il_activation_h=cfg.il_activation_h))
++        res = solve_service_lp(sub, ServiceConfig(
++            interruptible_load=True, v2g=self.v2g, eta_charge=cfg.eta_charge, eta_discharge=cfg.eta_discharge,
++            deg_cost_sgd_per_kwh=cfg.deg_cost_sgd_per_kwh, soc_min=cfg.soc_min, soc_max=cfg.soc_max,
++            il_activation_h=cfg.il_activation_h))
+         st = self.stats
+         st.solves += 1
+         st.solve_s += time.perf_counter() - t0
+         st.max_evs, st.max_steps = max(st.max_evs, len(idx)), max(st.max_steps, end - t)
+-        x[idx], q[idx] = res.charge[:, 0], res.il_kw[:, 0]
+-        return x, q
++        x[idx], q[idx], d[idx] = res.charge[:, 0], res.il_kw[:, 0], res.discharge[:, 0]
++        return x, q, d
+ 
+     def _sub_episode(self, core: FleetCore, idx: np.ndarray, end: int) -> Episode:
+         """The connected EVs from their current state to the last departure, with forecast prices."""
+@@ -77,10 +88,15 @@ class RollingMPC:
+         avail = core.avail[idx, t:end]
+         cap = ep.p_max[idx] * avail.sum(axis=1) * DT_H
+         remaining = np.clip(core.remaining[idx], 0, None)
++        if self.v2g:
++            # a V2G EV may be above its target now; the plan must still end at the target, not here
++            remaining = core.remaining[idx]
+         need = np.minimum(remaining, eta * cap * (1 - 1e-9))  # rounding must not make the target infeasible
+         s = ep.sessions.iloc[idx].copy()
+         batt = s["battery_kwh"].to_numpy(float)
+-        level = s["soc_arrival"].to_numpy(float) * batt + s["need_kwh"].to_numpy(float) - remaining
++        level = core.target[idx] - core.remaining[idx]
++        if "soc_floor" not in s:
++            s["soc_floor"] = s["soc_arrival"]
+         s["soc_arrival"] = level / batt
+         s["need_kwh"] = need
+         steps = ep.timestamps[t:end]
+@@ -99,9 +115,9 @@ class RollingMPC:
+ def run_mpc(ep: Episode, mpc: RollingMPC, cfg: EnvConfig = EnvConfig(), seed: int | None = None) -> FleetCore:
+     core = FleetCore(ep, cfg, seed)
+     while not core.done:
+-        x, q = mpc.plan(core)
++        x, q, d = mpc.plan(core)
+         if mpc.control == "per_ev":
+-            core.step_schedule(x, q)
++            core.step_schedule(x, q, d if mpc.v2g else None)
+         else:
+             core.step_energy(float(x.sum()), il_share=1.0)
+     return core
+diff --git a/src/sg_ev_rl/scheduling/service_lp.py b/src/sg_ev_rl/scheduling/service_lp.py
+index 29caf26..03cc7ee 100644
+--- a/src/sg_ev_rl/scheduling/service_lp.py
++++ b/src/sg_ev_rl/scheduling/service_lp.py
+@@ -13,14 +13,17 @@ Per plugged-in (EV i, step t), all energies in kWh per step and grid side unless
+ 
+     l_it = l_i,t-1 + eta_c c_it - d_it / eta_d,   l before arrival = soc_arrival * B
+     l at the EV's last step = soc_arrival * B + need_i (target met exactly)
+-    soc_min B <= l_it <= soc_max B   (widened to the arrival / target level when needed)
++    soc_min B <= l_it <= soc_max B   (widened to the arrival / target level when needed; an optional
++                                       session column soc_floor replaces soc_arrival in the widening,
++                                       so a rolling re-plan keeps the bound of the original arrival)
+     regulation:  r dt + c - d <= p_max a dt,  r dt - c + d <= p_dis a dt,
+                  l + alpha eta_c r dt <= l_max,  l - alpha r dt / eta_d >= l_min
+     IL:          q dt <= c                                  only load being drawn can be interrupted
+                  q T_act + (target - l_it) / eta_c <= cap_after_it
+                      an activation of T_act hours can be made up before departure; cap_after is
+-                     the grid energy the EV could still take after step t (charge only, so the
+-                     energy still to come equals (target - l) / eta_c)
++                     the grid energy the EV could still take after step t. With V2G the bound is
++                     still sufficient: after an activation the EV can cancel any later discharge
++                     and charge (target - l) / eta_c + q T_act from what is left
+ 
+     min  sum usep/1000 (c - d) + deg/eta_d d - reg_price/1000 r dt - conres_price/1000 q dt
+          + peak_price (c - d) in the peak window
+@@ -115,8 +118,6 @@ def solve_service_lp(ep: Episode, cfg: ServiceConfig = ServiceConfig(),
+                      fixed_charge: np.ndarray | None = None) -> ServiceResult:
+     """`fixed_charge` (n_sessions, n_steps) pins the charging schedule, e.g. to the uncontrolled one,
+     so that only service offers are optimised."""
+-    if cfg.interruptible_load and cfg.v2g:
+-        raise NotImplementedError("IL is modelled for charge-only fleets")
+     s = ep.sessions
+     i_idx, t_idx = np.nonzero(ep.avail > 0)  # row-major: each EV's steps are consecutive
+     n = len(i_idx)
+@@ -124,7 +125,8 @@ def solve_service_lp(ep: Episode, cfg: ServiceConfig = ServiceConfig(),
+     batt = s["battery_kwh"].to_numpy(float)
+     l0 = s["soc_arrival"].to_numpy(float) * batt
+     target = l0 + ep.need_kwh
+-    lmin = np.minimum(cfg.soc_min * batt, l0)
++    floor = s["soc_floor"].to_numpy(float) * batt if "soc_floor" in s else l0
++    lmin = np.minimum(cfg.soc_min * batt, floor)
+     lmax = np.maximum(cfg.soc_max * batt, target)
+     first = np.r_[True, i_idx[1:] != i_idx[:-1]]
+     last = np.r_[i_idx[1:] != i_idx[:-1], True]
+diff --git a/src/sg_ev_rl/settlement/report.py b/src/sg_ev_rl/settlement/report.py
+index 5ec0190..5515e50 100644
+--- a/src/sg_ev_rl/settlement/report.py
++++ b/src/sg_ev_rl/settlement/report.py
+@@ -23,7 +23,12 @@ def settle_episode(core) -> dict[str, float]:
+     energy = float(np.sum(log.energy_kwh))
+     cost = float(np.sum(log.cost_sgd))
+     il = float(np.sum(log.il_revenue_sgd))
++    deg = float(np.sum(log.deg_cost_sgd))
+     days = ep.n_steps / 48
++    net = cost - il + deg
++    # V2G battery use: energy taken out of each battery for export, in equivalent full cycles of that battery
++    out_batt = core.discharge.sum(axis=1) / core.cfg.eta_discharge
++    n_v2g = int((core.p_dis > 0).sum())
+     return {
+         "energy_kwh": energy,
+         "energy_cost_sgd": cost,
+@@ -34,8 +39,15 @@ def settle_episode(core) -> dict[str, float]:
+         "il_revenue_sgd": il,
+         "il_mw_mean": float(np.mean(log.il_kw)) / 1000,
+         "il_activations": int(np.sum(log.il_activated)),
+-        "net_cost_sgd": cost - il,
+-        "net_cost_per_port_day_sgd": (cost - il) / ep.n_ports / days,
++        "deg_cost_sgd": deg,
++        "deg_cost_per_port_day_sgd": deg / ep.n_ports / days,
++        "v2g_export_kwh": float(np.sum(log.discharge_kwh)),
++        "v2g_export_per_port_day_kwh": float(np.sum(log.discharge_kwh)) / ep.n_ports / days,
++        "v2g_sessions": n_v2g,
++        "v2g_efc_per_v2g_session": float((out_batt / core.batt).sum()) / n_v2g if n_v2g else 0.0,
++        "min_net_kw": float(np.min(log.energy_kwh)) / DT_H,
++        "net_cost_sgd": net,
++        "net_cost_per_port_day_sgd": net / ep.n_ports / days,
+         "unmet_kwh": float(np.sum(log.unmet_kwh)),
+         "unmet_share": float(np.sum(log.unmet_kwh)) / max(float(ep.need_kwh.sum()), 1e-9),
+         "sessions": len(ep.sessions),
+diff --git a/src/sg_ev_rl/sim/fleet_env.py b/src/sg_ev_rl/sim/fleet_env.py
+index db45be0..ad1e39f 100644
+--- a/src/sg_ev_rl/sim/fleet_env.py
++++ b/src/sg_ev_rl/sim/fleet_env.py
+@@ -1,4 +1,4 @@
+-"""Copper-plate, charge-only fleet environment on the half-hourly market grid.
++"""Copper-plate fleet environment on the half-hourly market grid (charge only, V2G for per-EV schedules).
+ 
+ FleetCore holds the physics and settlement; every controller goes through it:
+ rule baselines and LP replay call `step_energy` / `step_schedule` directly, the RL agent
+@@ -17,6 +17,14 @@ kW, i.e. no more than it is drawing, and only what it could make up before depar
+ activation of T_act hours (the same bound as in scheduling/service_lp.py). The fleet offers a share
+ of sum q_max_i and is paid CONRESA * offer * dt. Activations are rare and not in the data; they are
+ drawn with an assumed probability per step (0 by default) and cut each EV's charging by its offer.
++
++V2G (scenario, scheduled controllers only): `step_schedule` also takes a per-EV discharge d_i (grid side,
++kWh), 0 <= d_i <= p_dis_i * avail_i,t * dt for V2G-capable EVs. The battery level
++l_i = l_arrival_i + need_i - e_i then moves by eta_c x_i - d_i / eta_d and must stay inside
++[min(soc_min B, l_arrival), max(soc_max B, target)], the same bounds as scheduling/service_lp.py.
++Energy cost = USEP * sum_i (x_i - d_i). Battery degradation is charged on the energy taken out of the
++battery for V2G, deg_cost * d_i / eta_d (a throughput cost; charging the driver's own need is not counted).
++The Gym wrapper (RL agent) stays charge only.
+ """
+ from dataclasses import dataclass, field
+ 
+@@ -42,11 +50,18 @@ class EnvConfig:
+     il_activation_prob: float = 0.0  # ASSUMPTION: chance that an IL offer is activated in a step
+     action_mode: str = "absolute"  # "absolute": P = u * fleet_kw; "envelope": u spans [E_min, E_max] of the step
+     relative_prices: bool = False  # add scale-free price features (Episode.conres_pct_7d ...) to obs
++    # V2G scenario (step_schedule with a discharge only); defaults match scheduling/service_lp.ServiceConfig
++    eta_discharge: float = 0.92  # ASSUMPTION
++    deg_cost_sgd_per_kwh: float = 0.06  # ASSUMPTION: per kWh taken out of the battery for V2G
++    soc_min: float = 0.2  # ASSUMPTION: floor kept for the driver
++    soc_max: float = 0.95
+ 
+ 
+ @dataclass
+ class StepLog:
+-    energy_kwh: list = field(default_factory=list)  # grid energy per step
++    energy_kwh: list = field(default_factory=list)  # net grid energy per step (import - V2G export)
++    discharge_kwh: list = field(default_factory=list)  # V2G export, grid side
++    deg_cost_sgd: list = field(default_factory=list)
+     cost_sgd: list = field(default_factory=list)
+     unmet_kwh: list = field(default_factory=list)  # counted at departure
+     e_min: list = field(default_factory=list)
+@@ -67,6 +82,15 @@ class FleetCore:
+         self.avail_after = np.cumsum(self.avail[:, ::-1], axis=1)[:, ::-1] - self.avail
+         self.last = episode.last_step
+         self.remaining = episode.need_kwh.copy()
++        s = episode.sessions
++        self.batt = s["battery_kwh"].to_numpy(float)
++        self.l_arrival = s["soc_arrival"].to_numpy(float) * self.batt
++        self.target = self.l_arrival + episode.need_kwh
++        self.l_min = np.minimum(cfg.soc_min * self.batt, self.l_arrival)
++        self.l_max = np.maximum(cfg.soc_max * self.batt, self.target)
++        v2g = s["v2g_capable"].to_numpy(bool) if "v2g_capable" in s else np.zeros(len(s), bool)
++        self.p_dis = np.where(v2g, s["p_discharge_max_kw"].to_numpy(float), 0.0) if v2g.any() else np.zeros(len(s))
++        self.discharge = np.zeros_like(self.avail)  # V2G export per EV and step, grid side
+         self.t = 0
+         self.log = StepLog()
+         self.schedule = np.zeros_like(self.avail)  # grid energy per EV and step
+@@ -92,27 +116,51 @@ class FleetCore:
+         q = float(np.clip(il_share, 0, 1)) * self.il_max(x)
+         return self._apply(x, env, energy_kwh, q)
+ 
+-    def step_schedule(self, x: np.ndarray, il_kw: np.ndarray | None = None) -> dict:
+-        """Apply a per-EV grid-energy schedule (and IL offer) for this step (LP replay); limits are checked."""
++    def step_schedule(self, x: np.ndarray, il_kw: np.ndarray | None = None,
++                      discharge: np.ndarray | None = None) -> dict:
++        """Apply a per-EV grid-energy schedule (and IL offer, V2G discharge) for this step (LP replay, per-EV
++        MPC); limits are checked. Without a discharge, charging is capped at the remaining need (charge only);
++        with one, at the battery ceiling instead, so a V2G EV may charge to discharge later."""
+         env = self.envelope()
+         cap_now = self.p_max * self.avail[:, self.t] * DT_H
+-        if (x < -TOL).any() or (x > cap_now + TOL).any() or (x > env.upper + TOL).any():
++        upper = env.upper
++        d = np.zeros_like(x)
++        if discharge is not None:
++            d = np.asarray(discharge, float)
++            if (d < -TOL).any() or (d > self.p_dis * self.avail[:, self.t] * DT_H + TOL).any():
++                raise ValueError(f"discharge violates V2G limits at step {self.t}")
++            d = np.clip(d, 0, None)
++            level = self.target - self.remaining
++            upper = np.clip(np.minimum(cap_now, (self.l_max - level + d / self.cfg.eta_discharge)
++                                       / self.cfg.eta_charge), 0, None)
++        if (x < -TOL).any() or (x > cap_now + TOL).any() or (x > upper + TOL).any():
+             raise ValueError(f"schedule violates EV limits at step {self.t}")
+-        x = np.clip(x, 0, env.upper)
++        x = np.clip(x, 0, upper)
++        if discharge is not None:
++            after = self.target - self.remaining + self.cfg.eta_charge * x - d / self.cfg.eta_discharge
++            if (after < self.l_min - 1e-5).any():
++                raise ValueError(f"discharge takes a battery below its floor at step {self.t}")
+         q = np.zeros_like(x) if il_kw is None else np.asarray(il_kw, float)
+-        if (q < -TOL).any() or (q > self.il_max(x) + 1e-5).any():
++        if (q < -TOL).any() or (q > self.il_max(x, d) + 1e-5).any():
+             raise ValueError(f"IL offer exceeds what the load can back at step {self.t}")
+-        return self._apply(x, env, float(x.sum()), np.clip(q, 0, None))
++        return self._apply(x, env, float(x.sum() - d.sum()), np.clip(q, 0, None), d)
+ 
+-    def il_max(self, x: np.ndarray) -> np.ndarray:
+-        """Largest IL offer per EV (kW) given this step's dispatch x."""
++    def il_max(self, x: np.ndarray, d: np.ndarray | None = None) -> np.ndarray:
++        """Largest IL offer per EV (kW) given this step's dispatch x (and V2G discharge d)."""
+         cap_after = self.p_max * self.avail_after[:, self.t] * DT_H
+-        after = np.clip(self.remaining - self.cfg.eta_charge * x, 0, None)
++        after = self.remaining - self.cfg.eta_charge * x
++        if d is None:
++            after = np.clip(after, 0, None)
++        else:
++            # a V2G EV may sit above its target (charged to discharge later); that headroom also backs IL
++            after = after + d / self.cfg.eta_discharge
+         makeup = (cap_after - after / self.cfg.eta_charge) / self.cfg.il_activation_h
+         return np.clip(np.minimum(x / DT_H, makeup), 0, None)
+ 
+-    def _apply(self, x: np.ndarray, env: Envelope, setpoint: float, q: np.ndarray) -> dict:
++    def _apply(self, x: np.ndarray, env: Envelope, setpoint: float, q: np.ndarray,
++               d: np.ndarray | None = None) -> dict:
+         t = self.t
++        d = np.zeros_like(x) if d is None else d
+         activated = bool(q.sum() > 0 and self.rng.random() < self.cfg.il_activation_prob)
+         if activated:
+             x = x - q * min(self.cfg.il_activation_h, DT_H)
+@@ -120,18 +168,23 @@ class FleetCore:
+         self.log.il_kw.append(float(q.sum()))
+         self.log.il_revenue_sgd.append(il_rev)
+         self.log.il_activated.append(activated)
+-        self.remaining = self.remaining - self.cfg.eta_charge * x
++        self.remaining = self.remaining - self.cfg.eta_charge * x + d / self.cfg.eta_discharge
+         self.schedule[:, t] = x
++        self.discharge[:, t] = d
+         leaving = self.last == t
+         unmet = float(np.clip(self.remaining[leaving], 0, None).sum())
+-        e = float(x.sum())
++        e = float(x.sum() - d.sum())
+         cost = self.ep.usep[t] * e / 1000
++        dis = float(d.sum())
++        deg = dis / self.cfg.eta_discharge * self.cfg.deg_cost_sgd_per_kwh
+         for k, v in (("energy_kwh", e), ("cost_sgd", cost), ("unmet_kwh", unmet), ("e_min", env.e_min),
+-                     ("e_max", env.e_max), ("setpoint_kwh", setpoint)):
++                     ("e_max", env.e_max), ("setpoint_kwh", setpoint), ("discharge_kwh", dis),
++                     ("deg_cost_sgd", deg)):
+             getattr(self.log, k).append(v)
+         self.t += 1
+         return {"energy_kwh": e, "cost_sgd": cost, "unmet_kwh": unmet, "e_min": env.e_min, "e_max": env.e_max,
+-                "il_kw": float(q.sum()), "il_revenue_sgd": il_rev, "il_activated": activated}
++                "il_kw": float(q.sum()), "il_revenue_sgd": il_rev, "il_activated": activated,
++                "discharge_kwh": dis, "deg_cost_sgd": deg}
+ 
+ 
+ class FleetEnv(gym.Env):
+diff --git a/tests/sim/test_service_lp.py b/tests/sim/test_service_lp.py
+index c1ec5e2..8204daf 100644
+--- a/tests/sim/test_service_lp.py
++++ b/tests/sim/test_service_lp.py
+@@ -95,6 +95,6 @@ def test_interruptible_load_on_a_pinned_schedule(ep):
+     assert res.il_revenue_sgd >= 0
+ 
+ 
+-def test_interruptible_load_needs_charge_only(ep):
+-    with pytest.raises(NotImplementedError):
+-        solve_service_lp(ep, ServiceConfig(interruptible_load=True, v2g=True))
++def test_interruptible_load_with_v2g_is_offered_only_on_charging(ep):
++    res = solve_service_lp(ep, ServiceConfig(interruptible_load=True, v2g=True))
++    assert (res.il_kw * 0.5 <= res.charge + 1e-6).all()
+ M README.md
+ M src/sg_ev_rl/rl/common.py
+ M src/sg_ev_rl/scheduling/mpc.py
+ M src/sg_ev_rl/scheduling/service_lp.py
+ M src/sg_ev_rl/settlement/report.py
+ M src/sg_ev_rl/sim/fleet_env.py
+ M tests/sim/test_service_lp.py
+?? .DS_Store
+?? AGENTS.md
+?? reports/5_v2g/
+?? research/
+?? src/sg_ev_rl/experiments/v2g.py
+?? tests/sim/test_v2g.py

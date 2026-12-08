@@ -59,9 +59,10 @@ def train_sampler(ctx: Context, n_ports: int, n_days: int, split: str = "train",
 
 
 def fixed_episodes(ctx: Context, split: str, n_ports: int, n_days: int, scenario: str = "rl_eval",
-                   limit: int | None = None) -> list[Episode]:
+                   limit: int | None = None, v2g_share: float = 0.0) -> list[Episode]:
+    """`v2g_share` only flags V2G-capable sessions: the sessions themselves do not depend on it."""
     return [build_episode(ctx.profile, ctx.market, start, n_days, n_ports, ctx.ports,
-                          seed=seed_for(scenario, split, k), scenario=scenario)
+                          seed=seed_for(scenario, split, k), scenario=scenario, v2g_share=v2g_share)
             for k, start in enumerate(episode_starts(split, n_days)[:limit])]
 
 

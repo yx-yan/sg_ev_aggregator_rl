@@ -16,6 +16,10 @@ Two ways to apply the plan:
                the same action interface as the RL agent, so this is its direct optimisation rival
     per_ev     the plan's per-EV charge and IL offers are applied as they are (FleetCore.step_schedule)
 
+V2G scenario (v2g=True, per_ev only, since the aggregate action is charge only): the LP may also discharge
+V2G-capable EVs, with the degradation cost, efficiency and SoC bounds of the EnvConfig; V2G EVs whose
+need is already met stay in the plan, since they can still trade.
+
 The LP has no coupling between EVs (no fleet import cap), so with perfect prices the per-EV MPC
 reproduces the perfect-foresight LP exactly (Bellman); tests/sim/test_mpc.py checks this.
 With forecasts, future prices come from the market table, so episodes whose prices were rescaled
@@ -44,32 +48,39 @@ class MPCStats:
 
 
 class RollingMPC:
-    def __init__(self, forecast: PriceForecast, control: str = "aggregate"):
+    def __init__(self, forecast: PriceForecast, control: str = "aggregate", v2g: bool = False):
         if control not in CONTROLS:
             raise ValueError(f"unknown control {control!r}, expected one of {CONTROLS}")
-        self.forecast, self.control = forecast, control
-        self.name = f"B4_mpc_{forecast.method}_{control}"
+        if v2g and control != "per_ev":
+            raise ValueError("V2G needs per_ev control: the aggregate action is charge only")
+        self.forecast, self.control, self.v2g = forecast, control, v2g
+        self.name = f"B4_mpc_{forecast.method}_{control}" + ("_v2g" if v2g else "")
         self.stats = MPCStats()
 
-    def plan(self, core: FleetCore) -> tuple[np.ndarray, np.ndarray]:
-        """Per-EV grid energy (kWh) and IL offer (kW) for the current step."""
+    def plan(self, core: FleetCore) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per-EV grid energy (kWh), IL offer (kW) and V2G discharge (kWh, grid side) for the current step."""
         ep, t, cfg = core.ep, core.t, core.cfg
         n = len(ep.sessions)
-        x, q = np.zeros(n), np.zeros(n)
-        idx = np.flatnonzero((core.avail[:, t] > 0) & (core.remaining > TOL))
+        x, q, d = np.zeros(n), np.zeros(n), np.zeros(n)
+        active = core.remaining > TOL
+        if self.v2g:
+            active |= core.p_dis > 0
+        idx = np.flatnonzero((core.avail[:, t] > 0) & active)
         if not len(idx):
-            return x, q
+            return x, q, d
         end = int(core.last[idx].max()) + 1
         sub = self._sub_episode(core, idx, end)
         t0 = time.perf_counter()
-        res = solve_service_lp(sub, ServiceConfig(interruptible_load=True, eta_charge=cfg.eta_charge,
-                                                  il_activation_h=cfg.il_activation_h))
+        res = solve_service_lp(sub, ServiceConfig(
+            interruptible_load=True, v2g=self.v2g, eta_charge=cfg.eta_charge, eta_discharge=cfg.eta_discharge,
+            deg_cost_sgd_per_kwh=cfg.deg_cost_sgd_per_kwh, soc_min=cfg.soc_min, soc_max=cfg.soc_max,
+            il_activation_h=cfg.il_activation_h))
         st = self.stats
         st.solves += 1
         st.solve_s += time.perf_counter() - t0
         st.max_evs, st.max_steps = max(st.max_evs, len(idx)), max(st.max_steps, end - t)
-        x[idx], q[idx] = res.charge[:, 0], res.il_kw[:, 0]
-        return x, q
+        x[idx], q[idx], d[idx] = res.charge[:, 0], res.il_kw[:, 0], res.discharge[:, 0]
+        return x, q, d
 
     def _sub_episode(self, core: FleetCore, idx: np.ndarray, end: int) -> Episode:
         """The connected EVs from their current state to the last departure, with forecast prices."""
@@ -77,10 +88,15 @@ class RollingMPC:
         avail = core.avail[idx, t:end]
         cap = ep.p_max[idx] * avail.sum(axis=1) * DT_H
         remaining = np.clip(core.remaining[idx], 0, None)
+        if self.v2g:
+            # a V2G EV may be above its target now; the plan must still end at the target, not here
+            remaining = core.remaining[idx]
         need = np.minimum(remaining, eta * cap * (1 - 1e-9))  # rounding must not make the target infeasible
         s = ep.sessions.iloc[idx].copy()
         batt = s["battery_kwh"].to_numpy(float)
-        level = s["soc_arrival"].to_numpy(float) * batt + s["need_kwh"].to_numpy(float) - remaining
+        level = core.target[idx] - core.remaining[idx]
+        if "soc_floor" not in s:
+            s["soc_floor"] = s["soc_arrival"]
         s["soc_arrival"] = level / batt
         s["need_kwh"] = need
         steps = ep.timestamps[t:end]
@@ -99,9 +115,9 @@ class RollingMPC:
 def run_mpc(ep: Episode, mpc: RollingMPC, cfg: EnvConfig = EnvConfig(), seed: int | None = None) -> FleetCore:
     core = FleetCore(ep, cfg, seed)
     while not core.done:
-        x, q = mpc.plan(core)
+        x, q, d = mpc.plan(core)
         if mpc.control == "per_ev":
-            core.step_schedule(x, q)
+            core.step_schedule(x, q, d if mpc.v2g else None)
         else:
             core.step_energy(float(x.sum()), il_share=1.0)
     return core

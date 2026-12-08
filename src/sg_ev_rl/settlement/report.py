@@ -23,7 +23,12 @@ def settle_episode(core) -> dict[str, float]:
     energy = float(np.sum(log.energy_kwh))
     cost = float(np.sum(log.cost_sgd))
     il = float(np.sum(log.il_revenue_sgd))
+    deg = float(np.sum(log.deg_cost_sgd))
     days = ep.n_steps / 48
+    net = cost - il + deg
+    # V2G battery use: energy taken out of each battery for export, in equivalent full cycles of that battery
+    out_batt = core.discharge.sum(axis=1) / core.cfg.eta_discharge
+    n_v2g = int((core.p_dis > 0).sum())
     return {
         "energy_kwh": energy,
         "energy_cost_sgd": cost,
@@ -34,8 +39,15 @@ def settle_episode(core) -> dict[str, float]:
         "il_revenue_sgd": il,
         "il_mw_mean": float(np.mean(log.il_kw)) / 1000,
         "il_activations": int(np.sum(log.il_activated)),
-        "net_cost_sgd": cost - il,
-        "net_cost_per_port_day_sgd": (cost - il) / ep.n_ports / days,
+        "deg_cost_sgd": deg,
+        "deg_cost_per_port_day_sgd": deg / ep.n_ports / days,
+        "v2g_export_kwh": float(np.sum(log.discharge_kwh)),
+        "v2g_export_per_port_day_kwh": float(np.sum(log.discharge_kwh)) / ep.n_ports / days,
+        "v2g_sessions": n_v2g,
+        "v2g_efc_per_v2g_session": float((out_batt / core.batt).sum()) / n_v2g if n_v2g else 0.0,
+        "min_net_kw": float(np.min(log.energy_kwh)) / DT_H,
+        "net_cost_sgd": net,
+        "net_cost_per_port_day_sgd": net / ep.n_ports / days,
         "unmet_kwh": float(np.sum(log.unmet_kwh)),
         "unmet_share": float(np.sum(log.unmet_kwh)) / max(float(ep.need_kwh.sum()), 1e-9),
         "sessions": len(ep.sessions),
