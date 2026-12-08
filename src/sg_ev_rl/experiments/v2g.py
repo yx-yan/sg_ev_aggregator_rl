@@ -107,7 +107,7 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
 
 def plot(summary: dict[str, pd.DataFrame], out: Path):
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
-    for (split, t), color in zip(summary.items(), SERIES):
+    for (split, t), color in zip(summary.items(), SERIES, strict=False):
         lp = t.loc[[f"LP_v2g_deg{deg_label(c)}" for c in LP_DEGS]]
         mpc = t.loc[[f"MPC_v2g_deg{deg_label(c)}" for c in MPC_DEGS]]
         axes[0].plot(LP_DEGS, lp["v2g_value_vs_charge_only"].astype(float), "--o", color=color,
