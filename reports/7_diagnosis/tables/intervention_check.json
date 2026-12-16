@@ -1,0 +1,570 @@
+{
+  "winsor_q": 0.99,
+  "cells": {
+    "train_sample__shape-train__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 116.57430878995433,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 11.651363584474886,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 60.8
+    },
+    "train_sample__shape-train__level-validation": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.1791451834374291,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 137.4580347222222,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.6319944451381683,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 19.01496064814815,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 58.6
+    },
+    "train_sample__shape-train__level-test": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.987759496710192,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 231.72168936965812,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 2.3430325879646756,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 27.29952457264957,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 58.6
+    },
+    "train_sample__shape-validation__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 116.57430878995434,
+          "shape_ratio_min": 0.9384330868488917,
+          "shape_ratio_max": 1.059162041407172
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 11.651363584474886,
+          "shape_ratio_min": 0.207544225778751,
+          "shape_ratio_max": 1.4842889651864586
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 58.6
+    },
+    "train_sample__shape-validation__level-validation": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.1791451834374291,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 137.45803472222224,
+          "shape_ratio_min": 0.9384330868488917,
+          "shape_ratio_max": 1.059162041407172
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.6319944451381683,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 19.014960648148147,
+          "shape_ratio_min": 0.207544225778751,
+          "shape_ratio_max": 1.4842889651864586
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 58.1
+    },
+    "train_sample__shape-validation__level-test": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.987759496710192,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 231.72168936965815,
+          "shape_ratio_min": 0.9384330868488917,
+          "shape_ratio_max": 1.059162041407172
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 2.3430325879646756,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 27.299524572649574,
+          "shape_ratio_min": 0.207544225778751,
+          "shape_ratio_max": 1.4842889651864586
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 66.4
+    },
+    "train_sample__shape-test__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 116.57430878995434,
+          "shape_ratio_min": 0.885283806557161,
+          "shape_ratio_max": 1.162175437634608
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 11.651363584474884,
+          "shape_ratio_min": 0.7468805290044339,
+          "shape_ratio_max": 1.4811592197233008
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 73.2
+    },
+    "train_sample__shape-test__level-validation": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.1791451834374291,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 137.4580347222222,
+          "shape_ratio_min": 0.885283806557161,
+          "shape_ratio_max": 1.162175437634608
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.6319944451381683,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 19.01496064814815,
+          "shape_ratio_min": 0.7468805290044339,
+          "shape_ratio_max": 1.4811592197233008
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 61.5
+    },
+    "train_sample__shape-test__level-test": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.987759496710192,
+          "src_mean": 116.57430878995433,
+          "new_src_mean": 231.72168936965815,
+          "shape_ratio_min": 0.885283806557161,
+          "shape_ratio_max": 1.162175437634608
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 2.3430325879646756,
+          "src_mean": 11.651363584474886,
+          "new_src_mean": 27.29952457264957,
+          "shape_ratio_min": 0.7468805290044339,
+          "shape_ratio_max": 1.4811592197233008
+        }
+      },
+      "episodes": [
+        "2025-01-01",
+        "2025-01-08",
+        "2025-01-15",
+        "2025-01-22",
+        "2025-01-29",
+        "2025-02-05",
+        "2025-02-12",
+        "2025-02-19"
+      ],
+      "wall_s": 73.4
+    },
+    "validation__shape-validation__level-validation": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 137.4580347222222,
+          "new_src_mean": 137.4580347222222,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 19.01496064814815,
+          "new_src_mean": 19.01496064814815,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2026-01-01",
+        "2026-01-08",
+        "2026-01-15",
+        "2026-01-22",
+        "2026-01-29",
+        "2026-02-05",
+        "2026-02-12",
+        "2026-02-19",
+        "2026-02-26",
+        "2026-03-05",
+        "2026-03-12",
+        "2026-03-19"
+      ],
+      "wall_s": 89.7
+    },
+    "validation__shape-validation__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 0.8480719881200826,
+          "src_mean": 137.4580347222222,
+          "new_src_mean": 116.57430878995433,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 0.6127471836556023,
+          "src_mean": 19.01496064814815,
+          "new_src_mean": 11.651363584474884,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2026-01-01",
+        "2026-01-08",
+        "2026-01-15",
+        "2026-01-22",
+        "2026-01-29",
+        "2026-02-05",
+        "2026-02-12",
+        "2026-02-19",
+        "2026-02-26",
+        "2026-03-05",
+        "2026-03-12",
+        "2026-03-19"
+      ],
+      "wall_s": 89.0
+    },
+    "validation__shape-train__level-validation": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 137.4580347222222,
+          "new_src_mean": 137.4580347222222,
+          "shape_ratio_min": 0.9441425966053588,
+          "shape_ratio_max": 1.0656060767825655
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 19.01496064814815,
+          "new_src_mean": 19.01496064814815,
+          "shape_ratio_min": 0.6737232597254932,
+          "shape_ratio_max": 4.818250164502447
+        }
+      },
+      "episodes": [
+        "2026-01-01",
+        "2026-01-08",
+        "2026-01-15",
+        "2026-01-22",
+        "2026-01-29",
+        "2026-02-05",
+        "2026-02-12",
+        "2026-02-19",
+        "2026-02-26",
+        "2026-03-05",
+        "2026-03-12",
+        "2026-03-19"
+      ],
+      "wall_s": 89.1
+    },
+    "validation__shape-train__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 0.8480719881200826,
+          "src_mean": 137.4580347222222,
+          "new_src_mean": 116.57430878995434,
+          "shape_ratio_min": 0.9441425966053588,
+          "shape_ratio_max": 1.0656060767825655
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 0.6127471836556023,
+          "src_mean": 19.01496064814815,
+          "new_src_mean": 11.651363584474884,
+          "shape_ratio_min": 0.6737232597254932,
+          "shape_ratio_max": 4.818250164502447
+        }
+      },
+      "episodes": [
+        "2026-01-01",
+        "2026-01-08",
+        "2026-01-15",
+        "2026-01-22",
+        "2026-01-29",
+        "2026-02-05",
+        "2026-02-12",
+        "2026-02-19",
+        "2026-02-26",
+        "2026-03-05",
+        "2026-03-12",
+        "2026-03-19"
+      ],
+      "wall_s": 89.7
+    },
+    "test__shape-test__level-test": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 231.72168936965812,
+          "new_src_mean": 231.72168936965812,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 27.299524572649574,
+          "new_src_mean": 27.299524572649574,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2026-04-01",
+        "2026-04-08",
+        "2026-04-15",
+        "2026-04-22",
+        "2026-04-29",
+        "2026-05-06",
+        "2026-05-13",
+        "2026-05-20",
+        "2026-05-27",
+        "2026-06-03",
+        "2026-06-10",
+        "2026-06-17",
+        "2026-06-24",
+        "2026-07-01",
+        "2026-07-08",
+        "2026-07-15",
+        "2026-07-22",
+        "2026-07-29",
+        "2026-08-05",
+        "2026-08-12",
+        "2026-08-19",
+        "2026-08-26"
+      ],
+      "wall_s": 155.9
+    },
+    "test__shape-test__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 0.5030789698930043,
+          "src_mean": 231.72168936965812,
+          "new_src_mean": 116.57430878995433,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 0.42679730753069506,
+          "src_mean": 27.299524572649574,
+          "new_src_mean": 11.651363584474886,
+          "shape_ratio_min": 1.0,
+          "shape_ratio_max": 1.0
+        }
+      },
+      "episodes": [
+        "2026-04-01",
+        "2026-04-08",
+        "2026-04-15",
+        "2026-04-22",
+        "2026-04-29",
+        "2026-05-06",
+        "2026-05-13",
+        "2026-05-20",
+        "2026-05-27",
+        "2026-06-03",
+        "2026-06-10",
+        "2026-06-17",
+        "2026-06-24",
+        "2026-07-01",
+        "2026-07-08",
+        "2026-07-15",
+        "2026-07-22",
+        "2026-07-29",
+        "2026-08-05",
+        "2026-08-12",
+        "2026-08-19",
+        "2026-08-26"
+      ],
+      "wall_s": 155.6
+    },
+    "test__shape-train__level-test": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 1.0,
+          "src_mean": 231.72168936965812,
+          "new_src_mean": 231.7216893696581,
+          "shape_ratio_min": 0.8604552872286769,
+          "shape_ratio_max": 1.1295812626336932
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 1.0,
+          "src_mean": 27.299524572649574,
+          "new_src_mean": 27.299524572649577,
+          "shape_ratio_min": 0.6751468624600755,
+          "shape_ratio_max": 1.3389022221973916
+        }
+      },
+      "episodes": [
+        "2026-04-01",
+        "2026-04-08",
+        "2026-04-15",
+        "2026-04-22",
+        "2026-04-29",
+        "2026-05-06",
+        "2026-05-13",
+        "2026-05-20",
+        "2026-05-27",
+        "2026-06-03",
+        "2026-06-10",
+        "2026-06-17",
+        "2026-06-24",
+        "2026-07-01",
+        "2026-07-08",
+        "2026-07-15",
+        "2026-07-22",
+        "2026-07-29",
+        "2026-08-05",
+        "2026-08-12",
+        "2026-08-19",
+        "2026-08-26"
+      ],
+      "wall_s": 156.9
+    },
+    "test__shape-train__level-train": {
+      "transform": {
+        "usep_price": {
+          "level_factor": 0.5030789698930043,
+          "src_mean": 231.72168936965812,
+          "new_src_mean": 116.57430878995432,
+          "shape_ratio_min": 0.8604552872286769,
+          "shape_ratio_max": 1.1295812626336932
+        },
+        "reserve_price_CONRESA": {
+          "level_factor": 0.42679730753069506,
+          "src_mean": 27.299524572649574,
+          "new_src_mean": 11.65136358447489,
+          "shape_ratio_min": 0.6751468624600755,
+          "shape_ratio_max": 1.3389022221973916
+        }
+      },
+      "episodes": [
+        "2026-04-01",
+        "2026-04-08",
+        "2026-04-15",
+        "2026-04-22",
+        "2026-04-29",
+        "2026-05-06",
+        "2026-05-13",
+        "2026-05-20",
+        "2026-05-27",
+        "2026-06-03",
+        "2026-06-10",
+        "2026-06-17",
+        "2026-06-24",
+        "2026-07-01",
+        "2026-07-08",
+        "2026-07-15",
+        "2026-07-22",
+        "2026-07-29",
+        "2026-08-05",
+        "2026-08-12",
+        "2026-08-19",
+        "2026-08-26"
+      ],
+      "wall_s": 156.8
+    }
+  }
+}
