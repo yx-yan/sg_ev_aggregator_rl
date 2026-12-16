@@ -1,0 +1,29 @@
+{
+  "selected": "spike_uplift_1p5",
+  "policy": "B4_mpc_spike_uplift_1p5_aggregate",
+  "overall_validation_best_policy": "B4_mpc_spike_uplift_1p5_aggregate",
+  "beats_qr_median_on_validation": true,
+  "rule": "lowest mean net cost among exogenous/spike candidates on the 12 validation weeks (2026 Q1)",
+  "validation_net_per_port_day": 3.6481,
+  "qr_median_validation_net_per_port_day": 3.6677,
+  "profile7_validation_net_per_port_day": 3.7038,
+  "candidate_ranking": {
+    "B4_mpc_spike_uplift_1p5_aggregate": 3.6481,
+    "B4_mpc_spike_uplift_1_aggregate": 3.6508,
+    "B4_mpc_spike_uplift_0p5_aggregate": 3.6535,
+    "B4_mpc_spike_scen8_aggregate": 3.6665,
+    "B4_mpc_exqr_mean_aggregate": 3.6753,
+    "B4_mpc_exqr_median_aggregate": 3.676
+  },
+  "all_ranking": {
+    "B4_mpc_spike_uplift_1p5_aggregate": 3.6481,
+    "B4_mpc_spike_uplift_1_aggregate": 3.6508,
+    "B4_mpc_spike_uplift_0p5_aggregate": 3.6535,
+    "B4_mpc_spike_scen8_aggregate": 3.6665,
+    "B4_mpc_qr_median_aggregate": 3.6677,
+    "B4_mpc_exqr_mean_aggregate": 3.6753,
+    "B4_mpc_exqr_median_aggregate": 3.676,
+    "B4_mpc_qr_mean_aggregate": 3.6797,
+    "B4_mpc_profile7_aggregate": 3.7038
+  }
+}
