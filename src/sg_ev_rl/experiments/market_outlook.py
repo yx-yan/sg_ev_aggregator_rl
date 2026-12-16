@@ -49,17 +49,24 @@ def _init():
 
 
 def one_episode(args):
-    k, ep = args
+    k, ep, want = args
     cfg = env_config()
-    fc = PriceForecast(_CTX.market, "perfect", cols=FORECAST_COLS)
-    rows = [{"episode": k, "case": "B1_uncontrolled", "controller": "B1",
-             **settle_service(b1_uncontrolled(ep, cfg))}]
+    fc = PriceForecast(_CTX.market, "perfect", cols=FORECAST_COLS) if "MPC_perfect" in want else None
+    fc7 = PriceForecast(_CTX.market, "profile7", cols=FORECAST_COLS) if "MPC_profile7" in want else None
+    rows = ([{"episode": k, "case": "B1_uncontrolled", "controller": "B1",
+              **settle_service(b1_uncontrolled(ep, cfg))}] if "B1" in want else [])
     cases = stack(cfg) + [(f"+peak_deg{d:g}", replace(c, deg_cost_sgd_per_kwh=d))
                           for name, c in stack(cfg) if name == "+peak" for d in DEG]
     for name, c in cases:
-        rows.append({"episode": k, "case": name, "controller": "MPC_perfect",
-                     **settle_service(run_mpc(ep, ServiceMPC(fc, c)))})
-        rows.append({"episode": k, "case": name, "controller": "LP_open", **settle_service(lp_perfect(ep, c)[0])})
+        if fc7 is not None:
+            rows.append({"episode": k, "case": name, "controller": "MPC_profile7",
+                         **settle_service(run_mpc(ep, ServiceMPC(fc7, c)))})
+        if fc is not None:
+            rows.append({"episode": k, "case": name, "controller": "MPC_perfect",
+                         **settle_service(run_mpc(ep, ServiceMPC(fc, c)))})
+        if "LP_open" in want:
+            rows.append({"episode": k, "case": name, "controller": "LP_open",
+                         **settle_service(lp_perfect(ep, c)[0])})
     return rows
 
 
@@ -68,6 +75,7 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("reports/9_market_outlook"))
     ap.add_argument("--splits", nargs="+", default=["test", "validation"])
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--controllers", nargs="+", default=["MPC_profile7", "MPC_perfect", "LP_open"])
     args = ap.parse_args()
     tab = args.out / "tables"
     tab.mkdir(parents=True, exist_ok=True)
@@ -81,12 +89,13 @@ def main():
             check["episodes"][split] = len(eps)
             t0 = time.time()
             rows = []
-            for k, r in enumerate(pool.imap(one_episode, enumerate(eps))):
+            for k, r in enumerate(pool.imap(one_episode, [(k, e, args.controllers) for k, e in enumerate(eps)])):
                 rows += r
                 print(f"{split} episode {k} done", flush=True)
             check["seconds"][split] = round(time.time() - t0, 1)
             df = pd.DataFrame(rows)
-            df.to_csv(tab / f"waterfall_{split}_episodes.csv", index=False)
+            suffix = "" if len(args.controllers) == 3 else "_profile7only"
+            df.to_csv(tab / f"waterfall_{split}_episodes{suffix}.csv", index=False)
             t = df.groupby(["controller", "case"])[COLS].mean().reset_index()
             t["saving_vs_smart_il"] = t["controller"].map(
                 dict(zip(t.loc[t["case"] == "smart+IL", "controller"],
@@ -96,7 +105,7 @@ def main():
             t = t.sort_values(["controller", "case"])
             in_stack = t["case"].isin([n for n, _ in stack(cfg)])
             t.loc[in_stack, "step_value"] = -t[in_stack].groupby("controller")["net_cost_per_port_day_sgd"].diff()
-            t.round(4).to_csv(tab / f"waterfall_{split}_summary.csv", index=False)
+            t.round(4).to_csv(tab / f"waterfall_{split}_summary{suffix}.csv", index=False)
             with pd.option_context("display.width", 250, "display.max_columns", 24):
                 print(t[["controller", "case", "net_cost_per_port_day_sgd", "step_value",
                          "saving_vs_smart_il", "peak_cost_per_port_day_sgd",
