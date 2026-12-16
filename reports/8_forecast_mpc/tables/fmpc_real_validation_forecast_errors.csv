@@ -1,0 +1,5 @@
+forecast,mae_usep,mae_conres,spike_hit_rate,pinball_usep,pinball_conres,coverage80_usep,coverage80_conres
+profile7,211.0039,14.1743,0.2204,,,,
+qr_median,193.3746,11.3571,0.1899,,,,
+qr_q90_alarm,,,0.5192,,,,
+qr_quantiles,,,,66.7138,3.5707,0.3679,0.6479

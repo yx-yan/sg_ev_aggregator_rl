@@ -1,0 +1,5 @@
+policy,net_per_port_day,gap_to_perfect
+B4_mpc_perfect_aggregate,6.111,0.0
+B4_mpc_profile7_aggregate,6.3315,0.2205
+usep_perfect_conres_profile7,6.1376,0.0266
+usep_profile7_conres_perfect,6.3501,0.2391
