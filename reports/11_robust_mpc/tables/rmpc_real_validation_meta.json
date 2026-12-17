@@ -1,0 +1,28 @@
+{
+  "split": "real_validation",
+  "episodes": [
+    "2026-09-04",
+    "2026-09-11",
+    "2026-09-18",
+    "2026-09-25",
+    "2026-10-02",
+    "2026-10-09",
+    "2026-10-16"
+  ],
+  "variants": [
+    "profile7",
+    "perfect",
+    "qr_median",
+    "scen8",
+    "cvar_lam0_a0.75_sp1",
+    "cvar_lam0.7_a0.75_sp1",
+    "budget_g2_q90",
+    "budget_g8_q98"
+  ],
+  "seed": 0,
+  "k_scenarios": 8,
+  "spike_day_factor": 3.0,
+  "tail_share": 0.05,
+  "run_wall_s": 185.5203918340003,
+  "workers": 9
+}

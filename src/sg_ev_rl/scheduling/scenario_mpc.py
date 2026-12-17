@@ -14,6 +14,17 @@ the MPC re-solves at the next step with the next price known. With one scenario,
 the LP is the deterministic one of mpc.py (tests/sim/test_scenario_mpc.py checks this).
 
 Information set, ways of applying the plan and V2G: as in scheduling/mpc.py (aggregate action only).
+
+Risk options of the same LP (reports/11_robust_mpc; scheduling/robust_mpc.py builds the controllers):
+
+    cvar=(lam, alpha)    the objective becomes (1 - lam) E[C] + lam CVaR_alpha[C], C_k the cost of scenario k over the
+                         whole window (Rockafellar-Uryasev: min eta + sum_k z_k / ((1 - alpha) K) with
+                         z_k >= C_k - eta, z_k >= 0). lam = 0 is the expected-cost LP above.
+    budget=(gamma, delta) one scenario (the nominal prices) plus a Bertsimas-Sim budget on USEP: the price at step t may
+                         rise by up to delta_t (S$/MWh), at most gamma steps at the full rise (fractions allowed). The
+                         worst case of sum_t (usep_t + dz_t) X_t over z in [0,1]^T, sum z <= gamma is
+                         dualised: + gamma theta + sum_t w_t with w_t >= delta_t X_t / 1000 - theta, X_t the fleet's
+                         charge at step t. gamma = 0 or delta = 0 is the deterministic LP.
 """
 import time
 from dataclasses import dataclass
@@ -34,14 +45,24 @@ from .service_lp import ServiceConfig
 class ScenarioPlan:
     charge0: np.ndarray  # (n_sessions,) kWh in step 0, shared by all scenarios
     il0: np.ndarray  # (n_sessions,) kW
-    expected_cost: float
+    expected_cost: float  # mean over scenarios of the plan's cost (the LP objective without risk terms)
     n_vars: int
+    objective: float = float("nan")  # the LP objective, including the CVaR / budget terms
+    scenario_costs: np.ndarray | None = None  # (K,) cost of the plan in each scenario
+    fleet_charge: np.ndarray | None = None  # (n_steps,) kWh charged at each step in scenario 0
 
 
-def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: ServiceConfig) -> ScenarioPlan:
+def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: ServiceConfig,
+                      cvar: tuple[float, float] | None = None,
+                      budget: tuple[float, np.ndarray] | None = None) -> ScenarioPlan:
     """Expected-cost LP over K scenarios, first-step charge and IL offer shared. `ep` is a sub-episode in which
-    every session is plugged in at step 0; usep, conres are (K, n_steps) in S$/MWh."""
+    every session is plugged in at step 0; usep, conres are (K, n_steps) in S$/MWh. `cvar` = (lam, alpha) and
+    `budget` = (gamma, delta (n_steps,)) add the risk terms described in the module docstring (budget: K = 1)."""
     K = usep.shape[0]
+    if cvar is not None and not (0.0 <= cvar[0] <= 1.0 and 0.0 < cvar[1] < 1.0):
+        raise ValueError("cvar needs 0 <= lam <= 1 and 0 < alpha < 1")
+    if budget is not None and (K != 1 or budget[0] < 0 or np.any(np.asarray(budget[1]) < 0)):
+        raise ValueError("budget needs one scenario, gamma >= 0 and delta >= 0")
     s = ep.sessions
     i_idx, t_idx = np.nonzero(ep.avail > 0)
     n = len(i_idx)
@@ -69,7 +90,15 @@ def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: Se
     for k in range(1, K):
         colmap[k * 3 * n + j[step0]] = j[step0]
         colmap[k * 3 * n + n + j[step0]] = n + j[step0]
-    nv = 3 * n * K
+    nv_core = nv = 3 * n * K
+    n_t = ep.n_steps
+    i_eta, i_z = nv, nv + 1  # CVaR: eta, then z_k
+    if cvar is not None:
+        nv += 1 + K
+    i_theta, i_w = nv, nv + 1  # budget: theta, then w_t
+    if budget is not None:
+        nv += 1 + n_t
+    colmap = np.concatenate([colmap, np.arange(nv_core, nv)])
 
     cost = np.zeros(nv)
     ub = np.full(nv, np.inf)
@@ -80,8 +109,9 @@ def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: Se
     for k in range(K):
         off = k * 3 * n
         c, q, lcol = off + j, off + n + j, off + 2 * n + j
-        np.add.at(cost, colmap[c], usep[k, t_idx] / 1000 / K)
-        np.add.at(cost, colmap[q], -conres[k, t_idx] / 1000 * DT_H / K)
+        w_exp = (1 - cvar[0]) / K if cvar is not None else 1 / K
+        np.add.at(cost, colmap[c], usep[k, t_idx] / 1000 * w_exp)
+        np.add.at(cost, colmap[q], -conres[k, t_idx] / 1000 * DT_H * w_exp)
         ub[colmap[c]] = p_max * a * DT_H
         lb[lcol], ub[lcol] = lmin, lmax
         end = lcol[last]
@@ -98,6 +128,28 @@ def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: Se
         vals += [np.full(n, DT_H), -np.ones(n), np.full(n, -1 / cfg.eta_charge), np.full(n, cfg.il_activation_h)]
         rhs_ub += [np.zeros(n), cap_after - target[i_idx] / cfg.eta_charge]
         n_ub += 2 * n
+    if cvar is not None:
+        lam, alpha = cvar
+        lb[i_eta], ub[i_eta] = -np.inf, np.inf
+        cost[i_eta] = lam
+        cost[i_z:i_z + K] = lam / ((1 - alpha) * K)
+        for k in range(K):  # C_k - eta - z_k <= 0
+            off = k * 3 * n
+            rows += [np.full(n, n_ub), np.full(n, n_ub), [n_ub, n_ub]]
+            cols += [off + j, off + n + j, [i_eta, i_z + k]]
+            vals += [usep[k, t_idx] / 1000, -conres[k, t_idx] / 1000 * DT_H, [-1.0, -1.0]]
+            rhs_ub.append(np.zeros(1))
+            n_ub += 1
+    if budget is not None:
+        gamma, delta = budget
+        delta = np.asarray(delta, float)
+        cost[i_theta], cost[i_w:i_w + n_t] = gamma, 1.0
+        steps = np.arange(n_t)  # w_t + theta - delta_t X_t / 1000 >= 0
+        rows += [n_ub + t_idx, n_ub + steps, n_ub + steps]
+        cols += [j, i_w + steps, np.full(n_t, i_theta)]  # j: the charge columns of scenario 0
+        vals += [delta[t_idx] / 1000, -np.ones(n_t), -np.ones(n_t)]
+        rhs_ub.append(np.zeros(n_t))
+        n_ub += n_t
     # orphan columns (shared step-0 copies) are fixed at 0 so that the solver ignores them
     used = np.zeros(nv, bool)
     used[colmap] = True
@@ -117,7 +169,11 @@ def solve_scenario_lp(ep: Episode, usep: np.ndarray, conres: np.ndarray, cfg: Se
     charge0, il0 = np.zeros(len(s)), np.zeros(len(s))
     charge0[order] = x[j[step0]]
     il0[order] = x[n + j[step0]]
-    return ScenarioPlan(charge0, il0, float(res.fun), nv)
+    k_cost = np.array([
+        usep[k, t_idx] @ x[colmap[k * 3 * n + j]] / 1000 - conres[k, t_idx] @ x[colmap[k * 3 * n + n + j]] / 1000 * DT_H
+        for k in range(K)])
+    fleet = np.bincount(t_idx, weights=x[colmap[j]], minlength=n_t)
+    return ScenarioPlan(charge0, il0, float(k_cost.mean()), nv, float(res.fun), k_cost, fleet)
 
 
 class ScenarioMPC(RollingMPC):
@@ -137,18 +193,25 @@ class ScenarioMPC(RollingMPC):
             return x, q, d
         end = int(core.last[idx].max()) + 1
         sub = self._sub_episode(core, idx, end)
-        steps = sub.timestamps
-        rng = np.random.default_rng([self.seed, int(steps[0].value % 2**31)])
-        scen = self.forecast.sample(steps[0], steps, self.n_scenarios, rng)
-        usep, conres = scen["usep_price"], scen["reserve_price_CONRESA"]
-        usep[:, 0], conres[:, 0] = ep.usep[t], ep.contingency_reserve_price[t]
+        usep, conres, risk = self._scenarios(core, sub)
         t0 = time.perf_counter()
         res = solve_scenario_lp(sub, usep, conres, ServiceConfig(
             interruptible_load=True, eta_charge=cfg.eta_charge, il_activation_h=cfg.il_activation_h,
-            soc_min=cfg.soc_min, soc_max=cfg.soc_max))
+            soc_min=cfg.soc_min, soc_max=cfg.soc_max), **risk)
         st = self.stats
         st.solves += 1
         st.solve_s += time.perf_counter() - t0
         st.max_evs, st.max_steps = max(st.max_evs, len(idx)), max(st.max_steps, end - t)
         x[idx], q[idx] = res.charge0, res.il0
         return x, q, d
+
+    def _scenarios(self, core: FleetCore, sub: Episode) -> tuple[np.ndarray, np.ndarray, dict]:
+        """(usep (K, T), conres (K, T), keyword arguments for the LP's risk terms) of the plan made now.
+        Subclasses (scheduling/robust_mpc.py) change the scenarios or add risk terms."""
+        ep, t = core.ep, core.t
+        steps = sub.timestamps
+        rng = np.random.default_rng([self.seed, int(steps[0].value % 2**31)])
+        scen = self.forecast.sample(steps[0], steps, self.n_scenarios, rng)
+        usep, conres = scen["usep_price"], scen["reserve_price_CONRESA"]
+        usep[:, 0], conres[:, 0] = ep.usep[t], ep.contingency_reserve_price[t]
+        return usep, conres, {}
