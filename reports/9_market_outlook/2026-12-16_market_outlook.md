@@ -8,7 +8,7 @@
 
 ## 1. 政策价值瀑布（测试期，22 周，300 端口）
 
-起点是现行规则下可做的组合"智能充电 + IL"，然后依次放开调频、V2G、DR、削峰电价。表：`tables/waterfall_test_summary.csv`、`tables/waterfall_test_summary_profile7only.csv`（逐周 `*_episodes*.csv`）；图：`figures/policy_waterfall.png`（三版并排的阶梯瀑布）。
+起点是现行规则下可做的组合"智能充电 + IL"，然后依次放开调频、V2G、DR、削峰电价。表：`tables/waterfall_test_summary.csv`、`tables/waterfall_test_summary_profile7only.csv`（逐周 `*_episodes*.csv`）；图：`figures/policy_waterfall.png`（三版并排的横向瀑布：起点与全栈为相对"不控制"（B1）的总量柱，中间四步为增量柱，口径为对聚合商的价值，S$/端口/天，正值 = 增加价值，负值为橙色；幻灯片版 `figures/policy_waterfall_slide.png/.svg`）。
 
 | 步骤 | MPC (profile7) 净成本 | 步进 | MPC (realised) 步进 | LP 步进 |
 | --- | --- | --- | --- | --- |
@@ -23,7 +23,7 @@
 - **调频单独放开≈不赚钱**：只充电的车队能提供的调频容量有限，且报调频会挤占 IL 待命（profile7 下 IL 收入 0.414→0.401，调频收入 0.031）。用已实现价格的 MPC 为 −0.003，LP 为 −0.031；验证期 profile7 为 +0.035。三版符号不一致本身就是结论：单独放开调频的价值在零附近，不值得为它单独改政策。
 - **V2G 是开关**：放开 V2G 后调频收入从 0.031 升到 0.103（profile7），步进价值 +0.111，是瀑布里最大的一步；realised 版 +0.157、LP +0.104。这和 `reports/6_services` 的观察 5 一致（V2G 与调频互补）。
 - **DR 是小额正值**：+0.038（profile7）/ +0.035（realised）/ +0.039（LP）。注意 DR 今天已允许 EV 充电站参加（见第 2 节），只是事件数据不公开。
-- **削峰电价是成本项、不是收入项**：引入后运营商净成本升约 0.01（profile7），换来峰值从约 963 kW 压到约 793 kW（进线上限 750 kW），即约 −18%。它的价值在电网侧（延缓扩容），不在运营商账上；和"不控制"相比全栈仍占优（B1 峰值 836 kW、削峰费 0.010；全栈 profile7 峰值 793 kW、削峰费 0.006）。
+- **削峰电价是成本项、不是收入项**：引入后运营商净成本升约 0.01（profile7），换来峰值从放开 DR 后的约 963 kW（表中 `+DR` 行 962.96）压到约 793 kW（`+peak` 行 793.22；进线上限 750 kW），即约 −18%（−17.6%；相对起点"智能充电 + IL"的 973 kW 为 −18.5%）。它的价值在电网侧（延缓扩容），不在运营商账上；和"不控制"相比全栈仍占优（B1 峰值 836 kW、削峰费 0.010；全栈 profile7 峰值 793 kW、削峰费 0.006）。
 - **与既有结果对得上**：profile7 全栈 6.562 ≈ `reports/6_services` 主表 MPC_profile7（6.561）；realised 版与 LP 全栈 6.319 / 6.321 与既有叠加分析全栈行一致。差别只在中间步骤顺序与削峰电价开关。
 - **验证期（12 周，profile7）同方向**：调频 +0.035、V2G +0.118、DR +0.063、削峰 −0.005，合计 +0.211。表：`tables/waterfall_validation_summary*.csv`。
 - **可靠性**：三版各步 IL 和调频可靠性均为 1.00，离开前未满足电量为 0。V2G 放电量 profile7 约 1.08 kWh/端口/天，每个 V2G session 0.044 个等效满循环。
