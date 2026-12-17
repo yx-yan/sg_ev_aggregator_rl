@@ -485,7 +485,7 @@ pytest tests/shadow
 占用和价格同时存在的只有真实场景期，而 `market/splits.py` 规定 2026-04-01 之后的数据不得用于调参。
 所以安全分位数在**验证期**（2026-02-02 和 2026-03-02 两周）上选：用仓库的会话生成器造 300 端口的占用，
 引擎只看占用，不看生成的离站时间和需求，价格用验证期真实价格（`shadow_departure_quantile.py`，表见
-`reports/9_shadow_replay/tables/departure_quantile_validation.csv`）。两周合计，单位 S$ / kWh：
+`reports/12_shadow_replay/tables/departure_quantile_validation.csv`）。两周合计，单位 S$ / kWh：
 
 | 安全分位数 | 不控制成本 | MPC 成本 | 能量节省 | IL 收入 | 不控制未满足 | MPC 未满足 | 净节省 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

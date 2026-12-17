@@ -8,8 +8,8 @@ in a later round (design doc, section 1).
 """
 import pandas as pd
 
-SOURCE_LABEL = "历史市场表（已实现价格，回放）"
-FORECAST_LABEL = "profile7 预测（近 7 天同槽均值）"
+SOURCE_LABEL = "historical market table (realised prices, replay)"
+FORECAST_LABEL = "profile7 forecast (mean of the same half-hour over the last 7 days)"
 
 
 class ReplayPrices:

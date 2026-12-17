@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>影子运行 · 公共充电桩滚动 MPC（历史回放）</title>
+<title>Shadow mode · rolling MPC on public chargers (historical replay)</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --line:#dfe3e8; --txt:#1c2430; --dim:#667085;
           --mpc:#1f6feb; --mpc-lt:#bcd4fb; --u:#6b7280; --price:#b45309; --good:#15803d; --bad:#b42318; --warn:#b54708; }
@@ -41,76 +41,76 @@
 </head>
 <body>
 <header>
-  <h1>影子运行 · 公共充电桩滚动 MPC</h1>
-  <span class="badge">历史回放（非实时）</span>
-  <span class="badge safe">建议只显示，不下发到桩</span>
+  <h1>Shadow mode · rolling MPC on public chargers</h1>
+  <span class="badge">Historical replay (not live)</span>
+  <span class="badge safe">Suggestions only, nothing is sent to chargers</span>
   <span class="clock" id="clock">—</span>
 </header>
-<div id="status">加载中…</div>
+<div id="status">Loading…</div>
 <main>
   <section class="card">
-    <h2>MPC 计划 vs 实际价格 <span class="sub">今天的聚合功率（实心）、MPC 当前的计划（浅蓝柱）、价格（折线）· 横轴为 SGT</span></h2>
+    <h2>MPC plan vs actual price <span class="sub">fleet power so far (solid), the MPC's current plan (light bars), prices (lines) · time axis in SGT</span></h2>
     <canvas id="planChart"></canvas>
     <div class="legend">
-      <span><i class="sw" style="background:var(--mpc)"></i>MPC 已执行功率</span>
-      <span><i class="sw" style="background:var(--mpc-lt)"></i>MPC 计划功率（仅含当前在插的车）</span>
-      <span><i class="sw" style="background:var(--u)"></i>不控制功率</span>
-      <span><i class="sw" style="background:var(--price)"></i>实际价格（实线=已发生；虚线=回放里已知、MPC 看不到）</span>
-      <span><i class="sw" style="background:#fff;border:1.5px dashed #c2410c"></i>MPC 用的预测价（profile7）</span>
+      <span><i class="sw" style="background:var(--mpc)"></i>MPC power so far</span>
+      <span><i class="sw" style="background:var(--mpc-lt)"></i>MPC planned power (cars plugged in now only)</span>
+      <span><i class="sw" style="background:var(--u)"></i>Uncontrolled power</span>
+      <span><i class="sw" style="background:var(--price)"></i>Actual price (solid = elapsed; dashed = known to the replay, hidden from the MPC)</span>
+      <span><i class="sw" style="background:#fff;border:1.5px dashed #c2410c"></i>Forecast price used by the MPC (profile7)</span>
     </div>
   </section>
   <section class="card">
-    <h2>端口占用 <span class="sub" id="gridSub">300 个公共端口</span></h2>
+    <h2>Port occupancy <span class="sub" id="gridSub">300 public ports</span></h2>
     <div id="grid"></div>
     <div class="legend">
-      <span><i class="sw" style="background:#e5e7eb"></i>空闲</span>
-      <span><i class="sw" style="background:#cbd5e1"></i>刚插上（&lt;10 分钟，未确认）</span>
-      <span><i class="sw" style="background:#1f6feb"></i>充电中（越深功率越高）</span>
-      <span><i class="sw" style="background:#fff;border:1.5px solid var(--mpc)"></i>MPC 暂缓（待电价低时再充）</span>
-      <span><i class="sw" style="background:#86d3a0"></i>估计已充满</span>
+      <span><i class="sw" style="background:#e5e7eb"></i>Free</span>
+      <span><i class="sw" style="background:#cbd5e1"></i>Just plugged in (&lt;10 min, unconfirmed)</span>
+      <span><i class="sw" style="background:#1f6feb"></i>Charging (darker = higher power)</span>
+      <span><i class="sw" style="background:#fff;border:1.5px solid var(--mpc)"></i>Deferred by MPC (waiting for cheaper hours)</span>
+      <span><i class="sw" style="background:#86d3a0"></i>Estimated full</span>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="lbl">当前 MPC 总功率</div><div class="num"><span id="kKw">0</span><span class="unit">kW</span></div></div>
-      <div class="kpi"><div class="lbl">不控制总功率</div><div class="num"><span id="kKwU">0</span><span class="unit">kW</span></div></div>
-      <div class="kpi"><div class="lbl">IL 可申报量（当前）</div><div class="num"><span id="kIl">0</span><span class="unit">kW</span></div></div>
+      <div class="kpi"><div class="lbl">MPC fleet power now</div><div class="num"><span id="kKw">0</span><span class="unit">kW</span></div></div>
+      <div class="kpi"><div class="lbl">Uncontrolled fleet power</div><div class="num"><span id="kKwU">0</span><span class="unit">kW</span></div></div>
+      <div class="kpi"><div class="lbl">IL offerable now</div><div class="num"><span id="kIl">0</span><span class="unit">kW</span></div></div>
     </div>
   </section>
   <section class="card">
-    <h2>累计成本 vs 不控制 <span class="sub">本周能量成本（S$），估计值</span></h2>
+    <h2>Cumulative cost vs no control <span class="sub">energy cost this week (S$), estimated</span></h2>
     <canvas id="costChart"></canvas>
     <div class="legend">
-      <span><i class="sw" style="background:var(--u)"></i>不控制</span>
-      <span><i class="sw" style="background:var(--mpc)"></i>MPC（能量成本）</span>
-      <span><i class="sw" style="background:rgba(21,128,61,0.3)"></i>能量成本差（节省）· 纵轴随已发生的成本缩放</span>
+      <span><i class="sw" style="background:var(--u)"></i>No control</span>
+      <span><i class="sw" style="background:var(--mpc)"></i>MPC (energy cost)</span>
+      <span><i class="sw" style="background:rgba(21,128,61,0.3)"></i>Energy cost gap (saving) · y-axis scales to cost so far</span>
     </div>
   </section>
   <section class="card">
-    <h2>到当前时刻的结算 <span class="sub" id="settleSub">能量成本、IL、未满足电量分开列出</span></h2>
+    <h2>Settlement to date <span class="sub" id="settleSub">energy cost, IL and unmet energy listed separately</span></h2>
     <div class="kpis" style="margin-top:2px;grid-template-columns:repeat(2,1fr);row-gap:10px">
-      <div class="kpi"><div class="lbl">不控制 能量成本</div><div class="num"><span id="cU">0</span><span class="unit">S$</span></div></div>
-      <div class="kpi"><div class="lbl">MPC 能量成本</div><div class="num"><span id="cM">0</span><span class="unit">S$</span></div></div>
-      <div class="kpi"><div class="lbl">能量成本节省</div><div class="num good"><span id="cS">0</span><span class="unit" id="cSp"></span></div></div>
-      <div class="kpi"><div class="lbl">IL 申报收入（期望，非已实现）</div><div class="num"><span id="cIl">0</span><span class="unit">S$</span></div></div>
-      <div class="kpi"><div class="lbl">MPC 比不控制多出的未满足电量</div><div class="num"><span id="cUn">0</span><span class="unit">kWh</span></div></div>
-      <div class="kpi"><div class="lbl">净节省（扣未满足 S$1/kWh）</div><div class="num" id="cNetBox"><span id="cNet">0</span><span class="unit">S$</span></div></div>
+      <div class="kpi"><div class="lbl">No-control energy cost</div><div class="num"><span id="cU">0</span><span class="unit">S$</span></div></div>
+      <div class="kpi"><div class="lbl">MPC energy cost</div><div class="num"><span id="cM">0</span><span class="unit">S$</span></div></div>
+      <div class="kpi"><div class="lbl">Energy cost saving</div><div class="num good"><span id="cS">0</span><span class="unit" id="cSp"></span></div></div>
+      <div class="kpi"><div class="lbl">IL offer revenue (expected, not realised)</div><div class="num"><span id="cIl">0</span><span class="unit">S$</span></div></div>
+      <div class="kpi"><div class="lbl">Extra unmet energy vs no control</div><div class="num"><span id="cUn">0</span><span class="unit">kWh</span></div></div>
+      <div class="kpi"><div class="lbl">Net saving (unmet energy charged at S$1/kWh)</div><div class="num" id="cNetBox"><span id="cNet">0</span><span class="unit">S$</span></div></div>
     </div>
   </section>
 </main>
 <footer>
   <span id="foot"></span>
   <span class="ctl">
-    <button id="play">▶ 播放</button>
-    <select id="speed"><option value="2">2 帧/秒</option><option value="6" selected>6 帧/秒</option><option value="24">24 帧/秒</option><option value="72">72 帧/秒</option></select>
+    <button id="play">▶ Play</button>
+    <select id="speed"><option value="2">2 frames/s</option><option value="6" selected>6 frames/s</option><option value="24">24 frames/s</option><option value="72">72 frames/s</option></select>
     <input type="range" id="scrub" min="0" max="0" value="0">
   </span>
 </footer>
 <script>
 const $ = id => document.getElementById(id);
 const FRAME_MIN = 5, PAST_H = 8, AHEAD_H = 24;
-const WD = ['日','一','二','三','四','五','六'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 let R, F, P, idx = 0, timer = null, order = [];
 const tms = f => Date.parse(f.t);           // ISO with +08:00, so instants are exact
-const clock = f => f.t.slice(0,10) + '（周' + WD[new Date(f.t.slice(0,10) + 'T12:00:00Z').getUTCDay()] + '） ' + f.t.slice(11,16) + ' SGT';
+const clock = f => f.t.slice(0,10) + ' (' + WD[new Date(f.t.slice(0,10) + 'T12:00:00Z').getUTCDay()] + ') ' + f.t.slice(11,16) + ' SGT';
 const hhmm = ms => { const d = new Date(ms + 8*3600e3); return d.toISOString().slice(11,16); };
 const money = v => v.toLocaleString('zh-CN',{minimumFractionDigits:0,maximumFractionDigits:0});
 
@@ -124,8 +124,8 @@ async function load() {
   if (want) { const j = F.findIndex(f => f.t.startsWith(want)); if (j >= 0) i0 = j; }
   idx = i0; draw();
   const s = R.summary;
-  $('foot').textContent = '回放 ' + s.start + ' 起 ' + s.days + ' 天 · ' + s.n_ports + ' 个端口 · 离站按校准停留时长估计，安全层保护 ' +
-    (s.safety_quantile*100).toFixed(0) + '% 分位 · 估计值：无实测功率和 SoC，未满足电量按实际停留事后算';
+  $('foot').textContent = 'Replay from ' + s.start + ', ' + s.days + ' days · ' + s.n_ports + ' ports · departures estimated from calibrated stay times, safety layer protects the ' +
+    (s.safety_quantile*100).toFixed(0) + '% quantile · estimates only: no metered power or SoC, unmet energy is computed afterwards from the observed stay';
 }
 function mkCanvas(cv) { const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W*dpr; cv.height = H*dpr; const c = cv.getContext('2d'); c.scale(dpr,dpr); c.clearRect(0,0,W,H); return {c,W,H}; }
@@ -149,7 +149,7 @@ function drawPlan() {
   for (let g=0; g<=4; g++) { const y = pad.t + h - h*g/4; axisY(c, pad.l, pad.l+w, y, 0, Math.round(kwMax*g/4) + ''); }
   c.fillStyle = '#667085'; c.textAlign = 'right';
   for (let g=0; g<=4; g++) c.fillText(Math.round(pMin + (pMax-pMin)*g/4), W-4, pad.t + h - h*g/4 + 4);
-  c.fillText('功率 kW', pad.l+30, 11); c.fillText('价格 S$/MWh', W-4, 11); c.textAlign = 'left';
+  c.fillText('Power kW', pad.l+30, 11); c.fillText('Price S$/MWh', W-4, 11); c.textAlign = 'left';
   // x ticks every 3 h
   for (let ms = Math.ceil(t0/(3*3600e3))*(3*3600e3) - 8*3600e3 % (3*3600e3); ms <= t1; ms += 3*3600e3) {
     const x = X(ms); if (x < pad.l || x > pad.l+w) continue; c.fillStyle = '#667085'; c.fillText(hhmm(ms), x-12, H-6);
@@ -177,7 +177,7 @@ function drawPlan() {
   c.stroke(); c.setLineDash([]);
   // now line
   c.strokeStyle = '#1c2430'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(X(now), pad.t); c.lineTo(X(now), pad.t+h); c.stroke();
-  c.fillStyle = '#1c2430'; c.fillText('现在 ' + hhmm(now), X(now)+4, pad.t+12);
+  c.fillStyle = '#1c2430'; c.fillText('Now ' + hhmm(now), X(now)+4, pad.t+12);
 }
 function drawCost() {
   const {c,W,H} = mkCanvas($('costChart'));
@@ -208,14 +208,14 @@ function drawGrid(f) {
   for (let i=0; i<cells.length; i++) { const el = cells[i]; el.className = 'cell' + (state[i] && state[i] !== 'chg' ? ' ' + state[i] : '');
     el.style.background = state[i] === 'chg' ? 'rgba(31,111,235,' + (0.35 + 0.65*level[i]).toFixed(2) + ')' : ''; }
   const n = f.occ.length, conf = f.occ.filter(o => o[3]).length, chg = f.occ.filter(o => o[3] && o[1] > 0.05).length;
-  $('gridSub').textContent = '在插 ' + n + ' / ' + R.ports.length + ' · 充电中 ' + chg + ' · 暂缓或已满 ' + (conf - chg);
+  $('gridSub').textContent = 'Plugged in ' + n + ' / ' + R.ports.length + ' · charging ' + chg + ' · deferred or full ' + (conf - chg);
 }
 function draw() {
   const f = F[idx]; if (!f) return;
   $('clock').textContent = clock(f); $('scrub').value = idx;
   const pl = P[f.k], s = R.summary;
-  $('status').textContent = '数据帧 ' + f.t.slice(0,16).replace('T',' ') + ' SGT（每 5 分钟一帧） · 价格：' + s.price_source +
-    ' · 未来步：' + s.forecast_source + ' · 最近一次 MPC 决策 ' + pl.t.slice(11,16) + '（每 30 分钟一次），求解 ' + (pl.solve_s*1000).toFixed(0) + ' ms，涉及 ' + pl.n_evs + ' 辆';
+  $('status').textContent = 'Frame ' + f.t.slice(0,16).replace('T',' ') + ' SGT (one per 5 min) · price: ' + s.price_source +
+    ' · later steps: ' + s.forecast_source + ' · last MPC decision ' + pl.t.slice(11,16) + ' (every 30 min), solved in ' + (pl.solve_s*1000).toFixed(0) + ' ms, ' + pl.n_evs + ' cars';
   $('kKw').textContent = f.kw.toFixed(0); $('kKwU').textContent = f.kw_u.toFixed(0); $('kIl').textContent = f.il_kw.toFixed(0);
   const [cm, cu, il, net, un] = f.cum, sv = cu - cm;
   $('cU').textContent = money(cu); $('cM').textContent = money(cm);
@@ -225,8 +225,8 @@ function draw() {
   drawPlan(); drawCost(); drawGrid(f);
 }
 function initGrid() { const g = $('grid'); for (let i=0; i<300; i++) g.appendChild(Object.assign(document.createElement('div'), {className:'cell'})); }
-$('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶ 播放'; return; }
-  const go = () => { timer = setInterval(() => { idx = (idx + 1) % F.length; draw(); }, 1000 / +$('speed').value); $('play').textContent = '⏸ 暂停'; }; go(); };
+$('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶ Play'; return; }
+  const go = () => { timer = setInterval(() => { idx = (idx + 1) % F.length; draw(); }, 1000 / +$('speed').value); $('play').textContent = '⏸ Pause'; }; go(); };
 $('speed').onchange = () => { if (timer) { $('play').onclick(); $('play').onclick(); } };
 $('scrub').oninput = e => { idx = +e.target.value; draw(); };
 window.onresize = () => F && draw();

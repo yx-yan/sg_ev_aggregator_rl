@@ -23,7 +23,7 @@ def server(tmp_path):
 
 def test_page_and_replay_are_served_read_only(server):
     page = urllib.request.urlopen(server + "/").read().decode()
-    assert "/api/replay.json" in page and "不下发" in page
+    assert "/api/replay.json" in page and "nothing is sent to chargers" in page
     assert json.load(urllib.request.urlopen(server + "/api/replay.json")) == {
         "summary": {}, "frames": [], "plans": [], "ports": []}
     with pytest.raises(urllib.error.HTTPError) as e:

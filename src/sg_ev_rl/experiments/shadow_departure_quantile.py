@@ -53,7 +53,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ports", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", default="reports/9_shadow_replay/tables/departure_quantile_validation.csv")
+    ap.add_argument("--out", default="reports/12_shadow_replay/tables/departure_quantile_validation.csv")
     args = ap.parse_args()
 
     sessions, ports_df, snaps = pc.load_calibration_inputs()
