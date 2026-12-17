@@ -1,0 +1,37 @@
+{
+  "config": {
+    "method": "M2",
+    "v2g": true,
+    "il": true,
+    "regulation": true,
+    "dr": true,
+    "peak": true,
+    "eta_charge": 0.92,
+    "eta_discharge": 0.92,
+    "deg_cost_sgd_per_kwh": 0.06,
+    "soc_min": 0.2,
+    "soc_max": 0.95,
+    "il_activation_h": 0.5,
+    "reg_energy_ratio": 1.0,
+    "dr_depth": 0.3,
+    "dr_price_sgd_per_kwh": 0.5,
+    "dr_penalty_sgd_per_kwh": 0.5,
+    "peak_cap_kw_per_port": 2.5,
+    "peak_price_sgd_per_kwh": 0.3,
+    "nondelivery_sgd_per_kwh": 1.0,
+    "lost_sales_sgd_per_kwh": 0.6,
+    "unmet_penalty_sgd_per_kwh": 1.0,
+    "shortfall_penalty_sgd_per_kwh": 0.0,
+    "reward_scale_sgd": 20.0
+  },
+  "n_ports": 300,
+  "n_days": 7,
+  "episodes": {
+    "test": 22,
+    "validation": 12
+  },
+  "seconds": {
+    "test": 654.3,
+    "validation": 367.0
+  }
+}

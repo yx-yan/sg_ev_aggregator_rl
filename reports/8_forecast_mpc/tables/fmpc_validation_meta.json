@@ -1,0 +1,43 @@
+{
+  "split": "validation",
+  "episodes": [
+    "2026-01-01",
+    "2026-01-08",
+    "2026-01-15",
+    "2026-01-22",
+    "2026-01-29",
+    "2026-02-05",
+    "2026-02-12",
+    "2026-02-19",
+    "2026-02-26",
+    "2026-03-05",
+    "2026-03-12",
+    "2026-03-19"
+  ],
+  "variants": [
+    "profile7",
+    "perfect",
+    "ewma_hl2",
+    "ewma_hl4",
+    "ewma_hl8",
+    "profile7_level12",
+    "profile7_level48",
+    "ewma_hl4_level12",
+    "ewma_hl4_level48",
+    "qr_median",
+    "qr_mean",
+    "scen4",
+    "scen8",
+    "scen16"
+  ],
+  "seed": 0,
+  "qr_fit_seconds": 56.54198187499969,
+  "qr_fit_end": "2026-01-01 00:00:00+08:00",
+  "qr_rho_time": {
+    "usep_price": 0.8627137414263342,
+    "reserve_price_CONRESA": 0.8249024292333542
+  },
+  "qr_rho_cross": 0.47818706665293176,
+  "run_wall_s": 552.9148470420005,
+  "workers": 9
+}

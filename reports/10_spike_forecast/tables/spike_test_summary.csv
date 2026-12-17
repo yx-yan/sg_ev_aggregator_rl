@@ -1,0 +1,14 @@
+policy,net_per_port_day,gap_to_perfect,gap_closed_pct,diff_vs_profile7,diff_vs_qr_median,unmet_kwh
+LP_il_per_ev,6.0399,-0.0711,132.2249,-0.2916,-0.2495,0.0
+B4_mpc_perfect_aggregate,6.111,0.0,100.0,-0.2205,-0.1785,0.0
+B4_mpc_qr_mean_aggregate,6.2834,0.1724,21.818,-0.0481,-0.0061,0.0
+B4_mpc_spike_uplift_1p5_aggregate,6.2873,0.1763,20.0551,-0.0442,-0.0022,0.0
+B4_mpc_qr_median_aggregate,6.2894,0.1785,19.0702,-0.0421,0.0,0.0
+B4_mpc_spike_uplift_1_aggregate,6.2922,0.1812,17.8041,-0.0393,0.0028,0.0
+B4_mpc_exqr_median_aggregate,6.2984,0.1875,14.9902,-0.0331,0.009,0.0
+B4_mpc_spike_uplift_0p5_aggregate,6.2986,0.1876,14.9283,-0.0329,0.0091,0.0
+B4_mpc_exqr_mean_aggregate,6.3099,0.1989,9.8031,-0.0216,0.0204,0.0
+B4_mpc_profile7_aggregate,6.3315,0.2205,0.0,0.0,0.0421,0.0
+B4_mpc_spike_scen8_aggregate,6.3357,0.2247,-1.9048,0.0042,0.0463,0.0
+B2_p0.9_il,6.362,0.2511,-13.8565,0.0306,0.0726,0.0
+B1_il,6.5976,0.4866,-120.6773,0.2661,0.3082,0.0

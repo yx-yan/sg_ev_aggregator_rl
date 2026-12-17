@@ -1,0 +1,4 @@
+scenario,public_ports,all_ports,ev_cars_2030,note
+Low,30000,45000,165000,ports below target; EVs ~25% of car fleet (assumption)
+Mid,40000,60000,265000,"official 60,000-point target; EVs ~40% of fleet (assumption)"
+High,55000,75000,365000,ports above target; EVs ~55% of fleet (assumption)

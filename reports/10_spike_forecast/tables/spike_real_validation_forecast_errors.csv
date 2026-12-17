@@ -1,0 +1,8 @@
+forecast,mae_usep,mae_conres,spike_hit_rate,spike_false_alarm_rate,spike_fdr,pinball_usep,pinball_conres,coverage80_usep,coverage80_conres
+profile7,211.0039,14.1743,0.2204,0.1155,0.7075,,,,
+qr_median,193.3746,11.3571,0.1899,0.0659,0.6157,,,,
+spike_uplift_1p5,434.5156,11.9987,0.5518,0.2548,0.6807,,,,
+qr_q90_alarm,,,0.5192,0.2448,0.6853,,,,
+exqr_q90_alarm,,,0.722,0.4284,0.7326,,,,
+qr_quantiles,,,,,,66.7138,3.5707,0.3679,0.6479
+exqr_quantiles,,,,,,57.9032,3.8192,0.767,0.3702
