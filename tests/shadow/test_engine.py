@@ -180,3 +180,26 @@ def test_select_ports_stratified_deterministic_and_alive_only():
     assert "late" not in a and "norating" not in a
     assert sum(p.current == "DC" for p in a.values()) == 2  # the 10 % DC share
     assert list(select_ports(ports, 20, seed=8, **window)) != list(a)
+
+
+def test_a_new_car_on_the_same_port_does_not_inherit_the_previous_plan(market, durations, ports, monkeypatch):
+    """Plans are per session: a car that takes a port between two decisions charges at max_kw until planned."""
+    engine = make_engine(market, durations, ports)
+
+    def hold_everything(now, live, steps_left):  # a controller that defers every planned car
+        return {pid: 0.0 for pid in live}, {pid: 5.0 for pid in live}, {"t": now.isoformat(), "n_evs": len(live),
+                                                                         "solve_s": 0.0, "plan_kw": [], "fc_usep": []}
+
+    monkeypatch.setattr(engine, "plan_step", hold_everything)
+    grid = two_day_grid()
+    # car A on DC1 18:00-18:40 is planned at 18:30; car B arrives 18:45, confirmed 18:55, next decision 19:00
+    out = engine.run(occupancy(grid, ports, {"DC1": [("18:00", "18:40"), ("18:45", "19:30")]}), grid, DAY)
+    dc = list(ports).index("DC1")
+    frame = {f["t"]: f for f in out["frames"]}
+    kw_at = {t: next(o[1] for o in f["occ"] if o[0] == dc) for t, f in frame.items()
+             if any(o[0] == dc and o[3] for o in f["occ"])}
+    t = lambda hm: (DAY + pd.Timedelta(hours=int(hm[:2]), minutes=int(hm[3:]))).isoformat()  # noqa: E731
+    assert kw_at[t("18:35")] == 0.0  # car A follows its own (deferring) plan
+    assert kw_at[t("18:55")] == 50.0  # car B is not held to car A's plan
+    assert frame[t("18:55")]["il_kw"] == 0.0  # nor to its IL offer
+    assert kw_at[t("19:05")] == 0.0  # from the 19:00 decision on, B follows its own plan
