@@ -1,0 +1,8 @@
+variant,ms_per_decision,ms_per_lp,lp_solves
+profile7,8.32,6.623,672
+perfect,7.951,7.473,672
+qr_median,8.036,7.175,672
+scen8,64.407,62.598,672
+cvar_lam0.7_a0.75_sp1,84.129,82.101,672
+budget_g2_q90,7.732,6.675,672
+budget_g8_q98,7.244,6.177,672

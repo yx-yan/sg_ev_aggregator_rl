@@ -64,3 +64,8 @@ reports/8、10 的结论：测试期 profile7 MPC 比完全预知贵 0.221 S$/�
 - `src/sg_ev_rl/experiments/robust_mpc.py`：阶段 `run --split / select / timing / diagnose`、尾部指标与配对
 - `tests/forecast/test_spike_scenarios.py`、`tests/sim/test_robust_mpc.py`
 - 本仓库的实验脚本放在 `src/sg_ev_rl/experiments/`（没有顶层 `experiments/` 目录），沿用此约定。
+
+## 实际执行与上面的差别（2026-12-17，运行后补）
+
+K=16 的 CVaR 单步 LP 太慢（满载机器上 λ=0.6 约 0.5 s，λ=1 约 1.1 s），改为 K=8、λ ∈ {0.3, 0.7}、α ∈ {0.5, 0.75}、rate ∈ {1, 2}（8 个配置）；
+情景消融参照改为 scen8。预算型网格不变（Γ ∈ {2, 4, 8, 16} × {q90, q98}）。其余按本说明执行，细节见报告。

@@ -1,0 +1,11 @@
+policy,energy_cost_per_port_day,il_revenue_per_port_day,avg_price_sgd_mwh,il_sgd_per_mwh_charged,net_per_port_day,spike_step_energy_pct,spike_energy_avoided_vs_b1_pct
+B1_il,7.1978,0.6002,236.3281,19.7063,6.5976,1.8819,0.0
+B1_uncontrolled,7.1978,0.0,236.3281,0.0,7.1978,1.8819,0.0
+B4_mpc_perfect_aggregate,6.57,0.459,215.7148,15.0701,6.111,1.0824,42.4855
+B4_mpc_profile7_aggregate,6.7371,0.4056,221.2035,13.3187,6.3315,1.3394,28.8294
+B4_mpc_qr_median_aggregate,6.7858,0.4964,222.803,16.299,6.2894,1.4055,25.3167
+B4_mpc_scen8_aggregate,6.794,0.4914,223.0694,16.1334,6.3026,1.3714,27.1292
+B5_budget_g2_q90_aggregate,6.7821,0.5198,222.6799,17.0663,6.2623,1.3275,29.4592
+B5_budget_g8_q98_aggregate,6.9328,0.5613,227.6268,18.4287,6.3715,1.3792,26.7154
+B5_cvar_lam0.7_a0.75_sp1_aggregate,6.7995,0.5209,223.2501,17.1045,6.2785,1.3262,29.5279
+B5_cvar_lam0_a0.75_sp1_aggregate,6.7884,0.4931,222.8859,16.191,6.2952,1.3514,28.1934

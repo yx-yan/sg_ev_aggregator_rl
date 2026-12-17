@@ -320,6 +320,28 @@ def stage_timing(args):
     pd.DataFrame(rows).round(3).to_csv(tab / "rmpc_timing.csv", index=False)
 
 
+def stage_split(args):
+    """Where a controller's net cost comes from, per split: energy cost and IL revenue (S$/port/day), the average
+    price paid, and how much of the spike-step energy of B1 + IL (every EV charges on arrival) it avoids."""
+    tab = args.out / "tables"
+    for split in ("validation", "test", "real_validation"):
+        e = pd.read_csv(tab / f"rmpc_{split}_episodes.csv")
+        d = pd.read_csv(tab / f"rmpc_{split}_daily.csv")
+        days = (e.groupby("policy")["energy_kwh"].count() * N_DAYS).rename("days")
+        g = e.groupby("policy")[["energy_kwh", "energy_cost_sgd", "il_revenue_sgd"]].sum().join(days)
+        t = pd.DataFrame({"energy_cost_per_port_day": g["energy_cost_sgd"] / N_PORTS / g["days"],
+                          "il_revenue_per_port_day": g["il_revenue_sgd"] / N_PORTS / g["days"],
+                          "avg_price_sgd_mwh": g["energy_cost_sgd"] / g["energy_kwh"] * 1000,
+                          "il_sgd_per_mwh_charged": g["il_revenue_sgd"] / g["energy_kwh"] * 1000})
+        t["net_per_port_day"] = t["energy_cost_per_port_day"] - t["il_revenue_per_port_day"]
+        sp = d.groupby("policy")[["spike_energy_kwh", "energy_kwh"]].sum()
+        t["spike_step_energy_pct"] = 100 * sp["spike_energy_kwh"] / sp["energy_kwh"]
+        t["spike_energy_avoided_vs_b1_pct"] = 100 * (1 - sp["spike_energy_kwh"] / sp.loc[B1_IL, "spike_energy_kwh"])
+        t.round(4).to_csv(tab / f"rmpc_{split}_cost_split.csv")
+        print(split)
+        print(t.round(3).to_string())
+
+
 def stage_md(args):
     """Markdown tables of a split for the report (printed; numbers come from the CSVs written by `run`)."""
     tab = args.out / "tables"
@@ -360,11 +382,13 @@ def main():
     r.add_argument("--only", nargs="*", help="restrict to these variants (debugging)")
     sub.add_parser("select")
     sub.add_parser("timing")
+    sub.add_parser("split")
     sub.add_parser("md").add_argument("--split", required=True)
     for p in sub.choices.values():
         p.add_argument("--out", type=Path, default=Path("reports/11_robust_mpc"))
     args = ap.parse_args()
-    {"run": stage_run, "select": stage_select, "timing": stage_timing, "md": stage_md}[args.stage](args)
+    {"run": stage_run, "select": stage_select, "timing": stage_timing, "md": stage_md,
+                "split": stage_split}[args.stage](args)
 
 
 if __name__ == "__main__":
