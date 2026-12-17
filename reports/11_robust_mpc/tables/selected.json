@@ -1,0 +1,121 @@
+{
+  "selected": {
+    "cvar": {
+      "mean": "cvar_lam0.7_a0.75_sp1",
+      "tail": "cvar_lam0.7_a0.75_sp1"
+    },
+    "budget": {
+      "mean": "budget_g2_q90",
+      "tail": "budget_g8_q98"
+    }
+  },
+  "rules": {
+    "mean": "lowest mean net cost on the 12 validation weeks among robust configurations",
+    "tail": "lowest mean net cost of the worst 5% of the 84 validation days among them"
+  },
+  "validation_summary_sha256": "ddde1363ba06529283577659b86bb62acdc5b2f96aad39f856e2625ecbb13a85",
+  "validation_references": {
+    "B4_mpc_profile7_aggregate": {
+      "net_per_port_day": 3.7038,
+      "cvar5_day": 5.3664
+    },
+    "B4_mpc_qr_median_aggregate": {
+      "net_per_port_day": 3.6677,
+      "cvar5_day": 5.3961
+    },
+    "B4_mpc_scen8_aggregate": {
+      "net_per_port_day": 3.6748,
+      "cvar5_day": 5.3129
+    },
+    "B4_mpc_perfect_aggregate": {
+      "net_per_port_day": 3.6113,
+      "cvar5_day": 5.1402
+    }
+  },
+  "validation_ranking": {
+    "cvar": {
+      "cvar_lam0.3_a0.5_sp1": {
+        "net_per_port_day": 3.6629,
+        "cvar5_day": 5.2736,
+        "spike_day_cost": 3.9265
+      },
+      "cvar_lam0.3_a0.5_sp2": {
+        "net_per_port_day": 3.6622,
+        "cvar5_day": 5.2679,
+        "spike_day_cost": 3.9207
+      },
+      "cvar_lam0.3_a0.75_sp1": {
+        "net_per_port_day": 3.6606,
+        "cvar5_day": 5.2618,
+        "spike_day_cost": 3.9274
+      },
+      "cvar_lam0.3_a0.75_sp2": {
+        "net_per_port_day": 3.6611,
+        "cvar5_day": 5.2603,
+        "spike_day_cost": 3.9203
+      },
+      "cvar_lam0.7_a0.5_sp1": {
+        "net_per_port_day": 3.6571,
+        "cvar5_day": 5.2416,
+        "spike_day_cost": 3.9165
+      },
+      "cvar_lam0.7_a0.5_sp2": {
+        "net_per_port_day": 3.6574,
+        "cvar5_day": 5.2405,
+        "spike_day_cost": 3.9119
+      },
+      "cvar_lam0.7_a0.75_sp1": {
+        "net_per_port_day": 3.6566,
+        "cvar5_day": 5.1901,
+        "spike_day_cost": 3.9176
+      },
+      "cvar_lam0.7_a0.75_sp2": {
+        "net_per_port_day": 3.6581,
+        "cvar5_day": 5.1995,
+        "spike_day_cost": 3.9141
+      }
+    },
+    "budget": {
+      "budget_g2_q90": {
+        "net_per_port_day": 3.6462,
+        "cvar5_day": 5.2866,
+        "spike_day_cost": 3.936
+      },
+      "budget_g2_q98": {
+        "net_per_port_day": 3.6553,
+        "cvar5_day": 5.0817,
+        "spike_day_cost": 3.9247
+      },
+      "budget_g4_q90": {
+        "net_per_port_day": 3.6472,
+        "cvar5_day": 5.1479,
+        "spike_day_cost": 3.9375
+      },
+      "budget_g4_q98": {
+        "net_per_port_day": 3.6649,
+        "cvar5_day": 5.1079,
+        "spike_day_cost": 3.9113
+      },
+      "budget_g8_q90": {
+        "net_per_port_day": 3.6557,
+        "cvar5_day": 5.1133,
+        "spike_day_cost": 3.9089
+      },
+      "budget_g8_q98": {
+        "net_per_port_day": 3.6769,
+        "cvar5_day": 5.0762,
+        "spike_day_cost": 3.9204
+      },
+      "budget_g16_q90": {
+        "net_per_port_day": 3.6651,
+        "cvar5_day": 5.1007,
+        "spike_day_cost": 3.8942
+      },
+      "budget_g16_q98": {
+        "net_per_port_day": 3.6883,
+        "cvar5_day": 5.1508,
+        "spike_day_cost": 3.9482
+      }
+    }
+  }
+}
