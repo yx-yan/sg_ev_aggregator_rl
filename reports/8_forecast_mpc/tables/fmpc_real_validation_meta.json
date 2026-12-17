@@ -1,0 +1,27 @@
+{
+  "split": "real_validation",
+  "episodes": [
+    "2026-09-04",
+    "2026-09-11",
+    "2026-09-18",
+    "2026-09-25",
+    "2026-10-02",
+    "2026-10-09",
+    "2026-10-16"
+  ],
+  "variants": [
+    "profile7",
+    "perfect",
+    "qr_median"
+  ],
+  "seed": 0,
+  "qr_fit_seconds": 83.82655666699975,
+  "qr_fit_end": "2026-09-04 00:00:00+08:00",
+  "qr_rho_time": {
+    "usep_price": 0.828449568603192,
+    "reserve_price_CONRESA": 0.8290729245901349
+  },
+  "qr_rho_cross": 0.4443003358055546,
+  "run_wall_s": 25.255235749998974,
+  "workers": 9
+}

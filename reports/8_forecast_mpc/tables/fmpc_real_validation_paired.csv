@@ -1,0 +1,5 @@
+a,b,n_weeks,mean_diff,a_cheaper_share,ci95_lo_iid,ci95_hi_iid,p_a_not_cheaper_iid,ci95_lo_block3,ci95_hi_block3,p_a_not_cheaper_block3,wilcoxon_p
+B4_mpc_profile7_aggregate,B4_mpc_perfect_aggregate,7,0.5692,0.0,0.3842,0.7843,1.0,0.4063,0.7843,1.0,0.0156
+B4_mpc_perfect_aggregate,B4_mpc_profile7_aggregate,7,-0.5692,1.0,-0.7843,-0.3842,0.0,-0.7843,-0.4063,0.0,0.0156
+B4_mpc_qr_median_aggregate,B4_mpc_profile7_aggregate,7,-0.0384,0.4286,-0.1165,0.032,0.166,-0.0741,0.0367,0.2822,0.5781
+B4_mpc_qr_median_aggregate,B4_mpc_perfect_aggregate,7,0.5308,0.0,0.3901,0.7085,1.0,0.4063,0.7092,1.0,0.0156

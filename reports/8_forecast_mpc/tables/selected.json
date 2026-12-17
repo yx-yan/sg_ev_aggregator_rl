@@ -1,0 +1,21 @@
+{
+  "selected": "qr_median",
+  "policy": "B4_mpc_qr_median_aggregate",
+  "rule": "lowest mean net cost on the 12 validation weeks, perfect excluded",
+  "validation_net_per_port_day": 3.6677,
+  "validation_ranking": {
+    "B4_mpc_qr_median_aggregate": 3.6677,
+    "B4_mpc_scen8_aggregate": 3.6748,
+    "B4_mpc_scen16_aggregate": 3.6752,
+    "B4_mpc_scen4_aggregate": 3.6767,
+    "B4_mpc_qr_mean_aggregate": 3.6797,
+    "B4_mpc_profile7_level12_aggregate": 3.6838,
+    "B4_mpc_ewma_hl4_level12_aggregate": 3.6838,
+    "B4_mpc_profile7_level48_aggregate": 3.687,
+    "B4_mpc_ewma_hl4_level48_aggregate": 3.6875,
+    "B4_mpc_ewma_hl2_aggregate": 3.6978,
+    "B4_mpc_ewma_hl4_aggregate": 3.7033,
+    "B4_mpc_profile7_aggregate": 3.7038,
+    "B4_mpc_ewma_hl8_aggregate": 3.7122
+  }
+}

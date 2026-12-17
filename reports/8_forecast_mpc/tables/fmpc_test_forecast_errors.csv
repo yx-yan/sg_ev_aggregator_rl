@@ -1,0 +1,13 @@
+forecast,mae_usep,mae_conres,spike_hit_rate,pinball_usep,pinball_conres,coverage80_usep,coverage80_conres
+profile7,59.7597,15.1997,0.1562,,,,
+ewma_hl2,58.7169,14.9645,0.1759,,,,
+ewma_hl4,57.7007,14.9437,0.144,,,,
+ewma_hl8,57.549,15.1177,0.129,,,,
+profile7_level12,59.3647,14.843,0.1769,,,,
+profile7_level48,61.0508,14.7396,0.2115,,,,
+ewma_hl4_level12,57.5493,14.6301,0.1776,,,,
+ewma_hl4_level48,59.6526,14.5883,0.216,,,,
+qr_median,55.3188,15.4688,0.1161,,,,
+qr_mean,56.9186,15.2794,0.1491,,,,
+qr_q90_alarm,,,0.417,,,,
+qr_quantiles,,,,18.3498,4.4595,0.7394,0.8681
