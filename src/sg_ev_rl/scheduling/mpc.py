@@ -40,6 +40,15 @@ CONTROLS = ("aggregate", "per_ev")
 
 
 @dataclass
+class LastPlan:
+    """The most recent LP solve, kept so that a caller can read the whole plan, not only the applied first step."""
+
+    idx: np.ndarray  # EV indices in the episode that were in the plan
+    episode: Episode  # sub-episode that was solved (forecast prices in .usep and .contingency_reserve_price)
+    charge: np.ndarray  # (len(idx), steps) planned grid energy, kWh
+
+
+@dataclass
 class MPCStats:
     solves: int = 0
     solve_s: float = 0.0
@@ -56,6 +65,7 @@ class RollingMPC:
         self.forecast, self.control, self.v2g = forecast, control, v2g
         self.name = f"B4_mpc_{forecast.method}_{control}" + ("_v2g" if v2g else "")
         self.stats = MPCStats()
+        self.last_plan: LastPlan | None = None  # None until the first non-empty solve
 
     def plan(self, core: FleetCore) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Per-EV grid energy (kWh), IL offer (kW) and V2G discharge (kWh, grid side) for the current step."""
@@ -75,6 +85,7 @@ class RollingMPC:
             interruptible_load=True, v2g=self.v2g, eta_charge=cfg.eta_charge, eta_discharge=cfg.eta_discharge,
             deg_cost_sgd_per_kwh=cfg.deg_cost_sgd_per_kwh, soc_min=cfg.soc_min, soc_max=cfg.soc_max,
             il_activation_h=cfg.il_activation_h))
+        self.last_plan = LastPlan(idx, sub, res.charge)
         st = self.stats
         st.solves += 1
         st.solve_s += time.perf_counter() - t0

@@ -74,6 +74,7 @@ The package follows the workflow of a virtual power plant: assets → forecasts 
 | `sg_ev_rl.settlement` | Cost, revenue, degradation and service KPIs |
 | `sg_ev_rl.sim` | Fleet simulator; policies propose power, the simulator enforces limits |
 | `sg_ev_rl.api` | Service interface for dispatch decisions (planned) |
+| `sg_ev_rl.shadow` | Shadow-mode demo: replay recorded charger occupancy through the rolling MPC, local one-page viewer (suggestions only, nothing is sent to chargers); see `docs/2026-12-16_shadow_mode_design.md`, section 10 |
 | `sg_ev_rl.experiments` | One script per report: `python -m sg_ev_rl.experiments.<name> --out reports/<folder>` |
 
 Experiment settings live in `configs/`. Trained models and cached grids go to `runs/ppo/` and `runs/market/` (ignored by Git).
