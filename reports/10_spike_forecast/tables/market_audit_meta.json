@@ -1,0 +1,9 @@
+{
+  "market_parquet": "/Users/yyx/Library/CloudStorage/OneDrive-NanyangTechnologicalUniversity/Research/datasets/interim/market_halfhourly.parquet",
+  "sha256": "ca4b1c89909d25bbdd0c23e284d6865f56734507dd41bfdf97ed969ea117c738",
+  "rows": 31824,
+  "n_columns": 41,
+  "nem_forecast_vs_actual_mae_mw": 42.38,
+  "nem_forecast_vs_actual_mape_pct": 0.609,
+  "nem_forecast_vs_demand_gross_corr": 0.9963
+}

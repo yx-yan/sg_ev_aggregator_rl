@@ -1,0 +1,11 @@
+variant,ms_per_decision,ms_per_lp,ms_forecast_overhead,lp_solves,share_lp_pct
+profile7,8.785,7.044,1.741,672,80.186
+perfect,8.366,7.854,0.511,672,93.891
+qr_median,8.522,7.588,0.934,672,89.035
+qr_mean,9.98,7.525,2.455,672,75.399
+exqr_median,8.788,7.637,1.151,672,86.9
+exqr_mean,10.159,7.483,2.676,672,73.662
+spike_uplift_0p5,8.547,7.343,1.204,672,85.917
+spike_uplift_1,8.505,7.302,1.203,672,85.85
+spike_uplift_1p5,8.425,7.227,1.198,672,85.783
+spike_scen8,63.634,61.271,2.363,672,96.287

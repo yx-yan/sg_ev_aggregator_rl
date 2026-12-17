@@ -1,0 +1,13 @@
+forecast,mae_usep,mae_conres,spike_hit_rate,spike_false_alarm_rate,spike_fdr,pinball_usep,pinball_conres,coverage80_usep,coverage80_conres
+profile7,24.0889,16.2724,0.1846,0.0136,0.5482,,,,
+qr_median,23.1284,14.269,0.0965,0.0043,0.4257,,,,
+qr_mean,22.5925,16.5692,0.1425,0.007,0.4461,,,,
+exqr_median,22.5289,13.439,0.0388,0.0017,0.4167,,,,
+exqr_mean,21.8968,15.0746,0.1691,0.0069,0.4008,,,,
+spike_uplift_0p5,22.6588,13.439,0.3115,0.016,0.4591,,,,
+spike_uplift_1,27.1263,13.439,0.4357,0.0353,0.5719,,,,
+spike_uplift_1p5,33.2918,13.439,0.531,0.0534,0.6242,,,,
+qr_q90_alarm,,,0.4629,0.0604,0.683,,,,
+exqr_q90_alarm,,,0.6696,0.1084,0.7277,,,,
+qr_quantiles,,,,,,7.0853,4.2348,0.849,0.8261
+exqr_quantiles,,,,,,6.6597,3.9324,0.841,0.8455

@@ -1,0 +1,42 @@
+column,dtype,non_null,missing,source_feed,legal_at_now,publication_lag,decision_in_model,description
+timestamp,"datetime64[us, Asia/Singapore]",31824,0,time_grid,yes_all_steps,0 (deterministic),used_grid,Period-ending SGT timestamp (date + period*30min)
+date,object,31824,0,time_grid,yes_all_steps,0 (deterministic),used_grid,SGT trading date
+period,int64,31824,0,time_grid,yes_all_steps,0 (deterministic),used_grid,Half-hourly trading period 1..48
+usep_price,float64,31824,0,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,used_le_now,Uniform Singapore Energy Price ($/MWh)
+lcp_price,float64,31824,0,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,collinear_with_tcl,Load Curtailment Price for DR ($/MWh)
+demand_mw,float64,31824,0,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,used_le_now,Net market clearing demand excl. embedded solar (MW)
+solar_mw,float64,31824,0,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,used_le_now,PSO solar output/forecast in DPR (MW)
+tcl_mw,float64,31824,0,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,used_le_now,Total Curtailed Load scheduled in DR (MW)
+rusep_price,float64,31814,10,emc_dpr_usep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,excluded_sparse_nans,Reference uncapped USEP under TPC ($/MWh); 10 NaNs
+demand_gross_mw,float64,31824,0,derived_dpr,le_now_only,t - 5 min (demand_mw + solar_mw),spanned_by_demand_and_solar,Gross market demand = demand_mw + solar_mw (MW)
+regulation_price,float64,31824,0,emc_dpr_mfp,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,excluded_noisy_in_2025_cv,Market regulation price MFP ($/MWh)
+regulation_ref_price,float64,5963,25861,emc_dpr_mfp,no_missing_history,Published only from 2026-06-23 19:00,excluded_missing_before_2026_06,Uncapped reference regulation price ($/MWh); 81% NaN
+reserve_price_CONRESA,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,used_le_now,Contingency reserve group A price ($/MWh)
+reserve_price_CONRESB,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_CONRESA,Contingency reserve group B (= 0.85 * CONRESA)
+reserve_price_CONRESC,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_CONRESA,Contingency reserve group C (= 0.75 * CONRESA)
+reserve_price_CONRESD,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_CONRESA,Contingency reserve group D (= 0.6 * CONRESA)
+reserve_price_CONRESE,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_CONRESA,Contingency reserve group E (= 0.25 * CONRESA)
+reserve_price_PRIRESA,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,excluded_regime_drift_vs_CONRESA,Primary reserve group A price ($/MWh)
+reserve_price_PRIRESB,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_PRIRESA,Primary reserve group B (= 0.85 * PRIRESA)
+reserve_price_PRIRESC,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_PRIRESA,Primary reserve group C (= 0.75 * PRIRESA)
+reserve_price_PRIRESD,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_PRIRESA,Primary reserve group D (= 0.6 * PRIRESA)
+reserve_price_PRIRESE,float64,31824,0,emc_dpr_mrp,le_now_only,t - 5 min (real-time DPR),redundant_multiple_of_PRIRESA,Primary reserve group E (= 0.25 * PRIRESA)
+wep_price,float64,31824,0,emc_settlement_wep,no_ex_post_d10,D + 10 business days (ex-post settlement),forbidden_at_now,Wholesale Electricity Price incl. metered uplift ($/MWh)
+afp_price,float64,31824,0,emc_settlement_wep,no_ex_post_d10,D + 10 business days (ex-post settlement),forbidden_at_now,Allocated Regulation Price ($/MWh)
+heur_price,float64,31824,0,emc_settlement_wep,no_ex_post_d10,D + 10 business days (ex-post settlement),forbidden_at_now,Hourly Energy Uplift Rebate/Charge ($/MWh)
+nodal_price_mean,float64,31824,0,emc_dpr_mep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,collinear_with_usep,Mean generator nodal energy price ($/MWh)
+nodal_price_min,float64,31824,0,emc_dpr_mep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,excluded_noisy_in_2025_cv,Min generator nodal energy price ($/MWh)
+nodal_price_max,float64,31824,0,emc_dpr_mep,le_now_only,t - 5 min (real-time DPR); D+6BD final CSV,excluded_noisy_in_2025_cv,Max generator nodal energy price ($/MWh)
+gen_ccgt_cogen_trigen_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_ccgt_cogen_trigen_mwh (MWh/half-hour)
+gen_ess_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_ess_mwh (MWh/half-hour)
+gen_gt_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_gt_mwh (MWh/half-hour)
+gen_igs_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_igs_mwh (MWh/half-hour)
+gen_import_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_import_mwh (MWh/half-hour)
+gen_others_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_others_mwh (MWh/half-hour)
+gen_st_mwh,float64,31824,0,emc_metered_mg,no_ex_post_d10,D + 10 business days (~2 weeks lag; revenue-metered MWh),forbidden_at_now,Metered net generation injection: gen_st_mwh (MWh/half-hour)
+nem_demand_actual_mw,float64,31824,0,ema_weekly_xls,no_ex_post_weekly,Weekly ex-post XLS (1-8 days lag); end-of-period metered,forbidden_at_now,Actual demand met by GRFs (MW)
+nem_demand_forecast_mw,float64,31824,0,ema_weekly_xls,no_ex_post_weekly,DPR t-5min forecast archived in EMA weekly ex-post XLS,forbidden_gt_now_and_weekly_lag,Dispatch-run GRF demand forecast (MAE 42.4 MW vs actual; NOT day-ahead)
+system_demand_actual_mw,float64,31824,0,ema_weekly_xls,no_ex_post_weekly,Weekly ex-post XLS (1-8 days lag); end-of-period metered,forbidden_at_now,Total Singapore demand incl. embedded generation (MW)
+day_of_week,int32,31824,0,calendar,yes_all_steps,0 (deterministic),used_calendar,0=Mon..6=Sun of trading date
+is_weekend,bool,31824,0,calendar,yes_all_steps,0 (deterministic),used_calendar,Saturday/Sunday indicator
+hour_of_day,int64,31824,0,calendar,yes_all_steps,0 (deterministic),redundant_with_slot,Hour of period end
