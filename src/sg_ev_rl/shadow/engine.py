@@ -196,6 +196,7 @@ class ShadowEngine:
         plans: list[dict] = []
         held_kw: dict[str, float] = {}
         held_il: dict[str, float] = {}
+        held_for: dict[str, pd.Timestamp] = {}  # port -> arrival of the session the held plan was made for
 
         for k, ts in enumerate(grid):
             ended = self.tracker.update(ts, {pid: bool(occupied[i, k]) for i, pid in enumerate(port_ids)})
@@ -222,6 +223,7 @@ class ShadowEngine:
             usep, conres = self.prices.at(ts)
             if (ts - week_start) % STEP == pd.Timedelta(0):
                 held_kw, held_il, rec = self.plan_step(ts, arms, int((week_end - ts) / STEP))
+                held_for = {pid: arms[pid].sess.arrival_ts for pid in held_kw}
                 plans.append(rec)
 
             agg_mpc = agg_u = il_kw = 0.0
@@ -232,8 +234,12 @@ class ShadowEngine:
                     occ.append([index_of[pid], 0.0, round(sess.need_kwh, 2), 0])
                     continue
                 e_u = max(min(sess.max_kw * FRAME_H, arm.rem_u / eta), 0.0)
-                e_m = max(min(held_kw.get(pid, sess.max_kw) * FRAME_H, arm.rem_mpc / eta), 0.0)
-                q_kw = min(held_il.get(pid, 0.0), e_m / FRAME_H)
+                # a plan belongs to the session it was made for: a car that took the port after the last
+                # decision charges at max_kw with no IL offer until the next decision plans it
+                own = held_for.get(pid) == sess.arrival_ts
+                kw = held_kw[pid] if own else sess.max_kw
+                e_m = max(min(kw * FRAME_H, arm.rem_mpc / eta), 0.0)
+                q_kw = min(held_il.get(pid, 0.0), e_m / FRAME_H) if own else 0.0
                 arm.rem_u = max(arm.rem_u - eta * e_u, 0.0)
                 arm.rem_mpc = max(arm.rem_mpc - eta * e_m, 0.0)
                 led.cost_u += usep * e_u / 1000.0
