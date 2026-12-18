@@ -1,0 +1,94 @@
+{
+  "rules": {
+    "checkpoint": "per run, lowest mean validation net cost (no gate); ties -> earlier",
+    "rho": "lowest 3-seed mean at those checkpoints",
+    "gate": "lowest 3-seed mean among ['none', 'q99', 'q95']; within 0.005 of the best -> most conservative",
+    "threshold": "3-seed mean improvement vs qr_median >= 0.01, 3-week block bootstrap upper < 0, every seed's mean <= qr_median, no unmet energy"
+  },
+  "checkpoints": {
+    "residual_rho0.25_seed0": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.671965104587277
+    },
+    "residual_rho0.25_seed1": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.6747122914140076
+    },
+    "residual_rho0.25_seed2": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.6691716959553724
+    },
+    "residual_rho0.5_seed0": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.679769867381395
+    },
+    "residual_rho0.5_seed1": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.681189800671259
+    },
+    "residual_rho0.5_seed2": {
+      "timesteps": 99995,
+      "val_net_per_port_day": 3.6725687208337203
+    }
+  },
+  "rho_means": {
+    "0.25": 3.6719496973188854,
+    "0.5": 3.677842796295458
+  },
+  "selected": {
+    "rho": 0.25,
+    "gate": "q95",
+    "policy": "RES_rho0.25_q95",
+    "checkpoints": {
+      "residual_rho0.25_seed0": {
+        "seed": 0,
+        "timesteps": 99995,
+        "path": "/Users/yyx/conductor/workspaces/sg_ev_aggregator_rl/dakar/runs/mpc_residual/residual_rho0.25_seed0/checkpoints/model_99995_steps.zip"
+      },
+      "residual_rho0.25_seed1": {
+        "seed": 1,
+        "timesteps": 99995,
+        "path": "/Users/yyx/conductor/workspaces/sg_ev_aggregator_rl/dakar/runs/mpc_residual/residual_rho0.25_seed1/checkpoints/model_99995_steps.zip"
+      },
+      "residual_rho0.25_seed2": {
+        "seed": 2,
+        "timesteps": 99995,
+        "path": "/Users/yyx/conductor/workspaces/sg_ev_aggregator_rl/dakar/runs/mpc_residual/residual_rho0.25_seed2/checkpoints/model_99995_steps.zip"
+      }
+    }
+  },
+  "gate_means": {
+    "none": 3.671949697318885,
+    "q95": 3.6710675128683974,
+    "q99": 3.671949697318885
+  },
+  "validation": {
+    "net_per_port_day": 3.6710675128683974,
+    "qr_median": 3.6676643843508767,
+    "improvement": -0.0034031285175206705,
+    "seed_means": {
+      "0": 3.670946045148123,
+      "1": 3.6735067737243465,
+      "2": 3.668749719732723
+    },
+    "ci95_block3": [
+      -0.001927317370733009,
+      0.00690328530202041
+    ],
+    "ci95_iid": [
+      -0.0003057002401760849,
+      0.00735337902355146
+    ],
+    "cheaper_weeks_share": 0.25,
+    "wilcoxon_p": 0.0830078125,
+    "unmet_kwh": 5.02306023029064e-08
+  },
+  "threshold_checks": {
+    "mean_improvement_ge_0.010": false,
+    "block3_ci_upper_lt_0": false,
+    "every_seed_not_worse": false,
+    "no_unmet": true
+  },
+  "threshold_passed": false,
+  "next": "test / real-scenario runs only if threshold_passed (design note 5.1); not run in this step"
+}

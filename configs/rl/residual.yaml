@@ -1,0 +1,27 @@
+# MPC + RL residual (docs/2026-12-18_mpc_rl_residual_design.md, section 2.3; reports/13_mpc_residual).
+# PPO settings are those of ppo_il_v3.yaml, not tuned. rho is set per run (grid {0.25, 0.5}, chosen on validation).
+pool: pool_n2000_s0.pkl          # under runs/mpc_residual/, built by `experiments.mpc_residual pool`
+total_timesteps: 1000000
+n_envs: 7                        # subprocess environments; 7 + the learner = 8 processes
+checkpoint_every_steps: 100000   # summed over all envs; every checkpoint is scored on validation afterwards
+torch_threads: 1
+residual:
+  action_penalty_sgd: 0.001      # beta
+  reward_scale_sgd: 2.0
+env:
+  relative_prices: true          # observation as PPO v3
+  unmet_penalty_sgd_per_kwh: 1.0
+  il_activation_prob: 0.0
+log_std_init: -1.0               # exploration about +-9% of the band at rho = 0.25
+ppo:
+  learning_rate: 0.0003
+  n_steps: 2048                  # per env
+  batch_size: 512
+  n_epochs: 10
+  gamma: 0.995
+  gae_lambda: 0.95
+  ent_coef: 0.0
+  net_arch: [128, 128]
+norm_reward: true
+seeds: [0, 1, 2]
+rhos: [0.25, 0.5]

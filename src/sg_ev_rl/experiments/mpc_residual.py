@@ -19,12 +19,25 @@ Stages so far (training, selection and evaluation come in later steps):
                on 2025; test: fitted up to 2026-03-31, as in reports/8). Prices after the test period are not read.
                Also attaches the detector to a few 2025 training tasks of every augmentation kind and runs random
                actions with the q95 gate (safety, gate share per kind).
+    evaluate   step 3: score every saved checkpoint of every run (rho x seed, rl/train_residual.py) on the 12
+               validation weeks, deterministic actions, no gate
+    select     step 3, the rules fixed in the design note (sections 3.2, 4, 5.1), validation weeks only:
+                 1. per run, the checkpoint with the lowest mean validation net cost (ties: the earlier one)
+                 2. rho with the lowest 3-seed mean at those checkpoints
+                 3. gate among {none, q99, q95}: lowest 3-seed mean; among candidates within 0.005 of the best, the
+                    most conservative (q95, then q99, then none)
+                 4. the step-3 threshold for the chosen configuration against qr_median: 3-seed mean improvement
+                    >= 0.010 S$/port/day, 3-week block bootstrap upper bound < 0, every seed's mean <= qr_median's,
+                    no unmet energy
+               writes tables/selected.json and the validation tables; test and real-scenario weeks are not run
 
 Run (repository root, conda env sgev):
     PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual crossfit
     PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual check
     PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual pool --n 2000 --seed 0
     PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual regime
+    PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual evaluate --workers 8
+    PYTHONPATH=src python -m sg_ev_rl.experiments.mpc_residual select --workers 8
 """
 import argparse
 import hashlib
@@ -38,6 +51,7 @@ import numpy as np
 import pandas as pd
 
 from sg_ev_rl.experiments.forecast_mpc import fit_cache
+from sg_ev_rl.experiments.paired_ci import paired
 from sg_ev_rl.forecast.crossfit import CrossFitForecast
 from sg_ev_rl.forecast.quantile import COLS
 from sg_ev_rl.forecast.regime import LEVELS, SIGNALS, RegimeDetector, one_step_forecast
@@ -295,6 +309,244 @@ def stage_regime(args):
     print(tasks.drop(columns=["seed"]).round(4).to_string(index=False))
 
 
+# ----------------------------------------------------------------------------- step 3: evaluate and select
+CFG = Path("configs/rl/residual.yaml")
+REF11 = Path("reports/11_robust_mpc/tables/rmpc_validation_episodes.csv")
+REFERENCES = {"B4_mpc_qr_median_aggregate": REF8, "B4_mpc_profile7_aggregate": REF8,
+              "B4_mpc_perfect_aggregate": REF8, "B1_il": REF8, "B5_budget_g2_q90_aggregate": REF11}
+GATES = (None, "q99", "q95")  # least to most conservative
+TIE_SGD = 0.005
+THRESHOLD_SGD = 0.010
+OBS_NAMES = {11: "usep_pct_7d"}
+EXTRA_NAMES = ("plan_position", "plan_0p5_4h", "plan_4_12h", "fc_median_rel", "fc_spread_rel", "err_last",
+               "err_mean6", "err_mean48", "cusum_rel", "spike_count_rel", "level_ratio_rel")
+
+
+def _init_eval():
+    import torch
+
+    torch.set_num_threads(1)
+    ctx = load_context()
+    eps = fixed_episodes(ctx, "validation", N_PORTS, N_DAYS)
+    ev = pd.read_parquet(runs_dir(RUN) / "regime_series.parquet").set_index("interval_start")
+    regime = []
+    for ep in eps:
+        rows = ev.loc[ep.timestamps].reset_index(drop=True)
+        if len(rows) != ep.n_steps:
+            raise ValueError("regime series does not cover a validation episode")
+        regime.append(rows)
+    _W.update(ctx=ctx, eps=eps, regime=regime, qf_val=fit_cache(ctx, "validation", runs_dir(RUN)), models={})
+
+
+def _model(path: str):
+    from stable_baselines3 import PPO
+
+    if path not in _W["models"]:
+        _W["models"] = {path: PPO.load(path, device="cpu")}  # one model per worker at a time
+    return _W["models"][path]
+
+
+def _eval(job: dict) -> dict:
+    k, rho, gate = job["episode"], job["rho"], job["gate"]
+    model = _model(job["ckpt"])
+    ep = _W["eps"][k]
+    task = ResidualTask(ep, _W["qf_val"], regime=_W["regime"][k])
+    obs_log, act = [], []
+
+    def policy(obs):
+        a = float(np.clip(model.predict(obs, deterministic=True)[0][0], -1, 1))
+        obs_log.append(obs)
+        act.append(a)
+        return a
+
+    r = run_residual(task, policy, EnvConfig(relative_prices=True), ResidualConfig(rho=rho, gate=gate))
+    a = np.asarray(act)
+    gated = np.asarray(r.gated)
+    applied = np.where(gated, 0.0, a)
+    sp = np.asarray(r.setpoints)
+    kpi = settle_episode(r.core)
+    row = {**{x: job[x] for x in ("run", "rho", "seed", "timesteps", "episode")}, "gate": gate or "none",
+           "start": ep.start, **kpi,
+           "il_revenue_per_port_day_sgd": kpi["il_revenue_sgd"] / ep.n_ports / (ep.n_steps / 48),
+           "a_mean": float(applied.mean()), "a_abs_mean": float(np.abs(applied).mean()),
+           "a_abs_gt_0p5": float((np.abs(applied) > 0.5).mean()), "gated_share": float(gated.mean()),
+           "move_abs_kwh": float(np.abs(sp[:, 3] - np.clip(sp[:, 0], sp[:, 1], sp[:, 2])).mean()),
+           "band_kwh": float((sp[:, 2] - sp[:, 1]).mean())}
+    if job.get("log_steps"):
+        o = np.asarray(obs_log)
+        n_base = o.shape[1] - len(EXTRA_NAMES)
+        row["_steps"] = pd.DataFrame({"episode": k, "seed": job["seed"], "a": applied, "gated": gated,
+                                      **{name: o[:, i] for i, name in OBS_NAMES.items()},
+                                      **{name: o[:, n_base + j] for j, name in enumerate(EXTRA_NAMES)}})
+    return row
+
+
+def checkpoints(run_dir: Path) -> list[tuple[int, Path]]:
+    out = [(int(p.stem.split("_")[1]), p) for p in sorted((run_dir / "checkpoints").glob("model_*_steps.zip"))]
+    final = run_dir / "final_model.zip"
+    if final.exists():
+        cfg = json.loads((run_dir / "config.json").read_text())
+        n = cfg["n_envs"] * cfg["ppo"]["n_steps"]
+        out.append((-(-cfg["total_timesteps"] // n) * n, final))
+    return sorted(out)
+
+
+def _runs() -> list[tuple[str, float, int, Path]]:
+    import yaml
+
+    from sg_ev_rl.rl.train_residual import run_name
+
+    cfg = yaml.safe_load(CFG.read_text())
+    return [(run_name(r, s), r, s, runs_dir(RUN) / run_name(r, s)) for r in cfg["rhos"] for s in cfg["seeds"]]
+
+
+def _run_jobs(jobs: list[dict], workers: int) -> list[dict]:
+    with ProcessPoolExecutor(workers, initializer=_init_eval) as ex:
+        return list(ex.map(_eval, jobs, chunksize=1))
+
+
+def stage_evaluate(args):
+    jobs = []
+    for name, rho, seed, d in _runs():
+        cks = checkpoints(d)
+        if not cks:
+            raise FileNotFoundError(f"no checkpoints in {d}")
+        jobs += [{"run": name, "rho": rho, "seed": seed, "timesteps": ts, "ckpt": str(p), "episode": k, "gate": None}
+                 for ts, p in cks for k in range(12)]
+    t0 = time.perf_counter()
+    rows = _run_jobs(jobs, args.workers)
+    df = pd.DataFrame(rows)
+    OUT.mkdir(parents=True, exist_ok=True)
+    df.to_csv(OUT / "step3_validation_checkpoints_episodes.csv", index=False)
+    curve = (df.groupby(["run", "rho", "seed", "timesteps"])
+             .agg(net_per_port_day=(COST, "mean"), unmet_kwh=("unmet_kwh", "sum"), a_abs_mean=("a_abs_mean", "mean"))
+             .reset_index())
+    curve.to_csv(OUT / "step3_validation_curves.csv", index=False)
+    print(curve.round(4).to_string(index=False))
+    print(f"{len(jobs)} episode runs in {(time.perf_counter() - t0) / 60:.1f} min")
+
+
+def reference_rows() -> pd.DataFrame:
+    out = []
+    for policy, path in REFERENCES.items():
+        d = pd.read_csv(path)
+        d = d[d["policy"] == policy]
+        if len(d) != 12:
+            raise ValueError(f"{policy}: expected 12 validation weeks in {path}")
+        out.append(d.assign(seed=np.nan))
+    return pd.concat(out, ignore_index=True)
+
+
+def choose_checkpoints(curve: pd.DataFrame) -> pd.DataFrame:
+    """Per run, the checkpoint with the lowest mean validation net cost; ties go to the earlier one."""
+    return (curve.sort_values(["run", "net_per_port_day", "timesteps"]).groupby("run").head(1)
+            .sort_values(["rho", "seed"]).reset_index(drop=True))
+
+
+def choose_gate(gate_mean: pd.Series, order: list[str], tie: float = TIE_SGD) -> str:
+    """Lowest mean; among the candidates within `tie` of it, the most conservative (last in `order`)."""
+    near = [g for g in order if gate_mean[g] <= gate_mean.min() + tie]
+    return near[-1]
+
+
+def stage_select(args):
+    curve = pd.read_csv(OUT / "step3_validation_curves.csv")
+    best = choose_checkpoints(curve)  # 1
+    by_rho = best.groupby("rho")["net_per_port_day"].mean()  # 2
+    rho = float(by_rho.idxmin())
+    chosen = best[best["rho"] == rho]
+    runs = {r.run: (int(r.seed), int(r.timesteps)) for r in chosen.itertuples()}
+    ckpt_path = {}
+    for name, _, _, d in _runs():
+        for ts, p in checkpoints(d):
+            if name in runs and ts == runs[name][1]:
+                ckpt_path[name] = str(p)
+    # 3. gate: re-run the chosen checkpoints with each gate (none is re-run too, with per-step logs)
+    jobs = [{"run": name, "rho": rho, "seed": seed, "timesteps": ts, "ckpt": ckpt_path[name], "episode": k,
+             "gate": g, "log_steps": True} for name, (seed, ts) in runs.items() for g in GATES for k in range(12)]
+    rows = _run_jobs(jobs, args.workers)
+    steps = pd.concat([r.pop("_steps").assign(gate=r["gate"]) for r in rows], ignore_index=True)
+    gdf = pd.DataFrame(rows)
+    gate_mean = gdf.groupby("gate")[COST].mean()
+    order = [g or "none" for g in GATES]
+    gate = choose_gate(gate_mean, order)
+    # 4. threshold, against qr_median
+    final = gdf[gdf["gate"] == gate].copy()
+    policy = f"RES_rho{rho:g}_{gate}"
+    final["policy"] = policy
+    refs = reference_rows()
+    table = pd.concat([final, refs], ignore_index=True)
+    table["il_revenue_per_port_day_sgd"] = table["il_revenue_sgd"] / N_PORTS / N_DAYS
+    qr = "B4_mpc_qr_median_aggregate"
+    ci = paired(table, policy, qr)
+    qr_mean = float(refs.loc[refs["policy"] == qr, COST].mean())
+    seed_means = final.groupby("seed")[COST].mean()
+    unmet = float(final["unmet_kwh"].sum())
+    improvement = qr_mean - float(final[COST].mean())
+    checks = {"mean_improvement_ge_0.010": bool(improvement >= THRESHOLD_SGD),
+              "block3_ci_upper_lt_0": bool(ci["ci95_hi_block3"] < 0),
+              "every_seed_not_worse": bool((seed_means <= qr_mean).all()),
+              "no_unmet": bool(unmet < 1e-3)}
+    passed = all(checks.values())
+    # tables
+    OUT.mkdir(parents=True, exist_ok=True)
+    table.to_csv(OUT / "step3_validation_episodes.csv", index=False)
+    gdf.to_csv(OUT / "step3_validation_gate_episodes.csv", index=False)
+    steps.to_csv(runs_dir(RUN) / "step3_validation_steps.csv.gz", index=False)  # 2 MB: kept out of Git
+    pairs = [paired(table, policy, b) for b in REFERENCES]
+    pd.DataFrame(pairs).to_csv(OUT / "step3_validation_paired.csv", index=False)
+    summary = table.groupby("policy").agg(net_per_port_day=(COST, "mean"),
+                                          energy_per_port_day=("cost_per_port_day_sgd", "mean"),
+                                          il_revenue_per_port_day=("il_revenue_per_port_day_sgd", "mean"),
+                                          unmet_kwh=("unmet_kwh", "sum")).sort_values("net_per_port_day")
+    summary.to_csv(OUT / "step3_validation_summary.csv")
+    stats = action_stats(steps[steps["gate"] == gate])
+    stats.to_csv(OUT / "step3_action_stats.csv", index=False)
+    sel = {
+        "rules": {"checkpoint": "per run, lowest mean validation net cost (no gate); ties -> earlier",
+                  "rho": "lowest 3-seed mean at those checkpoints",
+                  "gate": f"lowest 3-seed mean among {order}; within {TIE_SGD} of the best -> most conservative",
+                  "threshold": f"3-seed mean improvement vs qr_median >= {THRESHOLD_SGD}, 3-week block bootstrap "
+                               "upper < 0, every seed's mean <= qr_median, no unmet energy"},
+        "checkpoints": {r.run: {"timesteps": int(r.timesteps), "val_net_per_port_day": float(r.net_per_port_day)}
+                        for r in best.itertuples()},
+        "rho_means": {f"{k:g}": float(v) for k, v in by_rho.items()},
+        "selected": {"rho": rho, "gate": gate, "policy": policy,
+                     "checkpoints": {name: {"seed": s, "timesteps": ts, "path": ckpt_path[name]}
+                                     for name, (s, ts) in runs.items()}},
+        "gate_means": {k: float(v) for k, v in gate_mean.items()},
+        "validation": {"net_per_port_day": float(final[COST].mean()), "qr_median": qr_mean,
+                       "improvement": improvement, "seed_means": {int(k): float(v) for k, v in seed_means.items()},
+                       "ci95_block3": [float(ci["ci95_lo_block3"]), float(ci["ci95_hi_block3"])],
+                       "ci95_iid": [float(ci["ci95_lo_iid"]), float(ci["ci95_hi_iid"])],
+                       "cheaper_weeks_share": float(ci["a_cheaper_share"]), "wilcoxon_p": float(ci["wilcoxon_p"]),
+                       "unmet_kwh": unmet},
+        "threshold_checks": checks, "threshold_passed": passed,
+        "next": "test / real-scenario runs only if threshold_passed (design note 5.1); not run in this step",
+    }
+    (OUT / "selected.json").write_text(json.dumps(sel, indent=2, default=str))
+    print(json.dumps(sel, indent=2, default=str))
+    print(summary.round(4).to_string())
+    print(stats.round(3).to_string(index=False))
+
+
+def action_stats(steps: pd.DataFrame) -> pd.DataFrame:
+    """Per seed: how much the residual acts, and how its action moves with the observed features."""
+    rows = []
+    feats = ["usep_pct_7d", *EXTRA_NAMES]
+    for seed, d in steps.groupby("seed"):
+        live = d[~d["gated"]]
+        row = {"seed": seed, "steps": len(d), "gated_share": float(d["gated"].mean()),
+               "a_mean": float(live["a"].mean()), "a_abs_mean": float(live["a"].abs().mean()),
+               "a_std": float(live["a"].std()), "a_abs_gt_0p5": float((live["a"].abs() > 0.5).mean()),
+               "a_at_bound": float((live["a"].abs() > 0.99).mean())}
+        for f in feats:
+            x = live[f]
+            row[f"corr_{f}"] = float(np.corrcoef(live["a"], x)[0, 1]) if x.std() > 0 and live["a"].std() > 0 else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def stage_pool(args):
     specs = sample_specs(args.n, args.seed)
     with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(True,)) as ex:
@@ -308,12 +560,13 @@ def stage_pool(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["crossfit", "check", "pool", "regime"])
+    ap.add_argument("stage", choices=["crossfit", "check", "pool", "regime", "evaluate", "select"])
     ap.add_argument("--workers", type=int, default=9)
     ap.add_argument("--n", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    {"crossfit": stage_crossfit, "check": stage_check, "pool": stage_pool, "regime": stage_regime}[args.stage](args)
+    {"crossfit": stage_crossfit, "check": stage_check, "pool": stage_pool, "regime": stage_regime,
+     "evaluate": stage_evaluate, "select": stage_select}[args.stage](args)
 
 
 if __name__ == "__main__":
