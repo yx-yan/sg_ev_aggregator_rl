@@ -1,0 +1,26 @@
+[
+  {
+    "start": "2025-06-04",
+    "max_abs_diff_cusum": 0.0074722382570655554,
+    "max_abs_diff_spike_count": 0.0,
+    "max_abs_diff_level_ratio": 0.0,
+    "max_abs_diff_gate_q95": 0.0,
+    "max_abs_diff_gate_q99": 0.0
+  },
+  {
+    "start": "2025-11-25",
+    "max_abs_diff_cusum": 8.881784197001252e-16,
+    "max_abs_diff_spike_count": 0.0,
+    "max_abs_diff_level_ratio": 0.0,
+    "max_abs_diff_gate_q95": 0.0,
+    "max_abs_diff_gate_q99": 0.0
+  },
+  {
+    "start": "2025-06-02",
+    "max_abs_diff_cusum": 0.0018120574372062492,
+    "max_abs_diff_spike_count": 0.0,
+    "max_abs_diff_level_ratio": 0.0,
+    "max_abs_diff_gate_q95": 0.0,
+    "max_abs_diff_gate_q99": 0.0
+  }
+]

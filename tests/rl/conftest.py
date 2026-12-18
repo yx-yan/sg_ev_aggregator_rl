@@ -12,7 +12,7 @@ from sg_ev_rl.scenarios import episodes as E
 
 TZ = "Asia/Singapore"
 START = date(2025, 3, 3)
-HISTORY, AFTER = 30, 4  # days of market before and after START
+HISTORY, AFTER = 34, 4  # days of market before and after START
 ETA = 0.92
 
 

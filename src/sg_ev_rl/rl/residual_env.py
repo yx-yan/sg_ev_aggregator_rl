@@ -28,8 +28,13 @@ EnvConfig asks for them), then
                  mean USEP
     errors       log(USEP_t / forecast of t made at t-1) of the last step; mean |.| over the last 6 and 48 steps
                  (inside the episode)
+    regime       the three detector signals (forecast/regime.py) over their 2025 q99 thresholds; 0 without a detector
 
 Everything uses prices at or before `now` only.
+
+Fallback (design section 3.3): with ResidualConfig.gate = "q95" or "q99" and a task that carries the detector's
+output, the action is replaced by 0 (pure MPC) at every step where that gate is on. The observation does not include
+the gate, so one trained policy serves every gate level (the level is chosen on the validation weeks).
 """
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -47,7 +52,8 @@ PLAN_BINS = ((1, 9), (9, 25))  # steps ahead: 0.5-4 h and 4-12 h
 FC_STEPS = 12  # forecast features over the next 6 h
 WEEK = 336
 MID, HI = TAUS.index(0.5), TAUS.index(0.9)
-N_EXTRA = 1 + len(PLAN_BINS) + 2 + 3
+REGIME_OBS = ("cusum_rel", "spike_count_rel", "level_ratio_rel")
+N_EXTRA = 1 + len(PLAN_BINS) + 2 + 3 + len(REGIME_OBS)
 BAND_TOL = 1e-9
 
 
@@ -56,6 +62,7 @@ class ResidualConfig:
     rho: float = 0.25  # largest move, share of the step's feasible band
     action_penalty_sgd: float = 0.001  # beta: S$ per unit a^2 per step, so that "no idea" means a = 0
     reward_scale_sgd: float = 2.0
+    gate: str | None = None  # "q95" / "q99": fall back to the pure MPC while the detector's gate is on
 
 
 @dataclass
@@ -67,6 +74,7 @@ class ResidualTask:
     forecast: object
     mpc_cost: np.ndarray | None = None
     meta: dict = field(default_factory=dict)
+    regime: pd.DataFrame | None = None  # RegimeDetector.evaluate rows for the episode's steps
 
 
 def residual_setpoint(e_mpc: float, e_min: float, e_max: float, rho: float, a: float) -> float:
@@ -90,6 +98,11 @@ class ResidualRunner:
         self.log_err: list[float] = []
         self.prev_fc: float | None = None  # forecast of the current step's USEP made one step earlier
         self.setpoints: list[tuple[float, float, float, float]] = []  # (E_mpc, E_min, E_max, E) per step
+        self.gated: list[bool] = []
+        if cfg.gate is not None and task.regime is None:
+            raise ValueError("a gate needs a task with the detector's output (ResidualTask.regime)")
+        if task.regime is not None and len(task.regime) != task.episode.n_steps:
+            raise ValueError("ResidualTask.regime must have one row per episode step")
         self._advance()
 
     def _advance(self):
@@ -121,7 +134,14 @@ class ResidualRunner:
         e = np.asarray(self.log_err)
         err = [e[-1] if len(e) else 0.0, float(np.abs(e[-6:]).mean()) if len(e) else 0.0,
                float(np.abs(e[-48:]).mean()) if len(e) else 0.0]
-        self.extra = np.asarray([pos, *plan, *fc, *err], np.float32)
+        reg = [0.0] * len(REGIME_OBS)
+        if self.task.regime is not None:
+            reg = [float(np.nan_to_num(self.task.regime[c].iloc[t])) for c in REGIME_OBS]
+        self.extra = np.asarray([pos, *plan, *fc, *err, *reg], np.float32)
+
+    def gate_on(self) -> bool:
+        g = self.cfg.gate
+        return g is not None and bool(self.task.regime[f"gate_{g}"].iloc[self.core.t])
 
     def observation(self) -> np.ndarray:
         obs = np.concatenate([observe(self.core), self.extra])
@@ -129,6 +149,10 @@ class ResidualRunner:
 
     def step(self, a: float) -> dict:
         env = self.env
+        gated = self.gate_on()
+        self.gated.append(gated)
+        if gated:
+            a = 0.0
         e = residual_setpoint(self.e_mpc, env.e_min, env.e_max, self.cfg.rho, a)
         self.setpoints.append((self.e_mpc, env.e_min, env.e_max, e))
         info = self.core.step_energy(e, il_share=1.0)
@@ -169,7 +193,7 @@ class ResidualMPCEnv(gym.Env):
         base = 0.0 if r.task.mpc_cost is None else float(r.task.mpc_cost[t])
         cost = (c - base) + self.env_cfg.unmet_penalty_sgd_per_kwh * info["unmet_kwh"] \
             + self.cfg.action_penalty_sgd * a * a
-        info = {**info, "net_cost_sgd": c, "mpc_net_cost_sgd": base, "action": a}
+        info = {**info, "net_cost_sgd": c, "mpc_net_cost_sgd": base, "action": a, "gated": r.gated[-1]}
         done = r.core.done
         obs = np.zeros(self.n_obs, np.float32) if done else r.observation()
         return obs, float(-cost / self.cfg.reward_scale_sgd), done, False, info

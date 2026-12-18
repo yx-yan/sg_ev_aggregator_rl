@@ -1,0 +1,29 @@
+{
+  "k": 0.14326497251342038,
+  "k_rule": "1.5 x 2025 mean of e",
+  "thresholds": {
+    "q95": {
+      "cusum": 74.408676861792,
+      "spike_count": 59.0,
+      "level_ratio": 1.211727583486721
+    },
+    "q99": {
+      "cusum": 104.25116444844062,
+      "spike_count": 78.0,
+      "level_ratio": 1.5396161609482617
+    }
+  },
+  "hold_steps": 48,
+  "spike_factor": 2.0,
+  "windows_steps": {
+    "week": 336,
+    "short": 144,
+    "long": 1344
+  },
+  "fitted_on": "2025 (train split), cross-fitted one-step forecasts",
+  "levels": {
+    "q95": 0.95,
+    "q99": 0.99
+  },
+  "market_sha256": "ca4b1c89909d25bbdd0c23e284d6865f56734507dd41bfdf97ed969ea117c738"
+}
