@@ -8,8 +8,10 @@ For each task a window of the market table, [start - HISTORY_DAYS, start + n_day
 whole (history included), then the trailing price features are recomputed on it (the same functions as
 rl/common.load_context), the sessions are drawn on it (scenarios/episodes.build_episode) and the forecast reads the
 same augmented series (QuantileForecast.with_series). So the MPC plans with, and is settled on, one consistent
-market. HISTORY_DAYS covers the 14 days the quantile features need and the 8 days of the trailing features, so on
-an unaugmented window every price and feature at the episode's steps equals the full-table one.
+market. HISTORY_DAYS covers the 14 days the quantile features need, the 8 days of the trailing features and the 28
+days of the regime detector's level ratio, so on an unaugmented window every price and feature at the episode's
+steps equals the full-table one; the detector's cusum starts at the window start (16 days before the first step it
+is needed at) and may differ slightly from a cusum run over the whole year.
 
 Augmentation kinds (ranges from 2025 only; no validation or test data):
 
@@ -27,6 +29,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
+from sg_ev_rl.forecast.regime import RegimeDetector, one_step_forecast
 from sg_ev_rl.forecast.spike_scenarios import PRICE_CAP, SpikePool, trailing_median
 from sg_ev_rl.market.features import add_regime_features, add_relative_price_features
 from sg_ev_rl.market.splits import SPLITS
@@ -34,7 +37,7 @@ from sg_ev_rl.scenarios.episodes import build_episode
 
 from .residual_env import ResidualTask
 
-HISTORY_DAYS = 16
+HISTORY_DAYS = 30
 N_PORTS, N_DAYS = 300, 7
 PRICES = ("usep_price", "reserve_price_CONRESA")
 RAW_COLS = ("interval_start", "usep_price", "reserve_price_CONRESA", "regulation_price", "demand_gross_mw")
@@ -127,8 +130,10 @@ def spike_pool_2025(market: pd.DataFrame) -> SpikePool:
 
 
 def build_task(ctx, forecast, pool: SpikePool | None, spec: TaskSpec, n_ports: int = N_PORTS,
-               n_days: int = N_DAYS, mpc_cost: np.ndarray | None = None) -> ResidualTask:
-    """`ctx`: rl/common.Context (market, session profile, ports); `forecast`: a fitted (cross-fit) quantile model."""
+               n_days: int = N_DAYS, mpc_cost: np.ndarray | None = None,
+               detector: RegimeDetector | None = None) -> ResidualTask:
+    """`ctx`: rl/common.Context (market, session profile, ports); `forecast`: a fitted (cross-fit) quantile model;
+    with a `detector`, its output on the (augmented) window is attached for the episode's steps."""
     if spec.start + timedelta(days=n_days - 1) >= SPLITS["validation"][0]:
         raise ValueError("training tasks must end before the validation split")
     rng = np.random.default_rng(spec.seed)
@@ -136,5 +141,16 @@ def build_task(ctx, forecast, pool: SpikePool | None, spec: TaskSpec, n_ports: i
     win = featurize(win)
     ep = build_episode(ctx.profile, win, spec.start, n_days, n_ports, ctx.ports, seed=int(rng.integers(2**63)),
                        scenario=f"residual-{spec.kind}")
-    return ResidualTask(ep, forecast.with_series(win), mpc_cost,
-                        {"start": spec.start, "kind": spec.kind, "seed": spec.seed, **params})
+    fc = forecast.with_series(win)
+    regime = None
+    if detector is not None:
+        regime = regime_rows(detector, win, fc, n_days * 48)
+    return ResidualTask(ep, fc, mpc_cost, {"start": spec.start, "kind": spec.kind, "seed": spec.seed, **params},
+                        regime)
+
+
+def regime_rows(detector: RegimeDetector, win: pd.DataFrame, forecast, n_steps: int) -> pd.DataFrame:
+    """The detector on a window's USEP, with `forecast` reading that window, last `n_steps` rows (the episode)."""
+    y = win["usep_price"].to_numpy(float)
+    ev = detector.evaluate(y, one_step_forecast(forecast.with_series(win)))
+    return ev.iloc[-n_steps:].reset_index(drop=True)

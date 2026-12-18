@@ -103,3 +103,40 @@ def test_without_cache_the_reward_is_minus_cost(task):
     env.reset(seed=0)
     _, r, _, _, info = env.step(np.zeros(1, np.float32))
     assert r == pytest.approx(-info["net_cost_sgd"] / 2.0)
+
+
+def _task_with_regime(market, qf, gate_steps):
+    from sg_ev_rl.forecast.regime import RegimeDetector, one_step_forecast
+    from sg_ev_rl.rl.residual_data import regime_rows
+
+    task = make_task(market, qf)
+    y = market["usep_price"].to_numpy()
+    det = RegimeDetector.fit(y, one_step_forecast(qf), np.ones(len(y), bool))
+    t0 = market.index[market["interval_start"] == task.episode.timestamps[0]][0]
+    win = market.iloc[:t0 + task.episode.n_steps]
+    task.regime = regime_rows(det, win, qf, task.episode.n_steps)
+    for level in ("q95", "q99"):
+        task.regime[f"gate_{level}"] = False
+        task.regime.loc[list(gate_steps), f"gate_{level}"] = True
+    return task
+
+
+def test_gate_forces_the_pure_mpc_while_on(market, qf):
+    gate_steps = range(10, 40)
+    task = _task_with_regime(market, qf, gate_steps)
+    r = run_residual(task, lambda obs: 1.0, EnvConfig(), ResidualConfig(rho=0.5, gate="q99"))
+    for t, (e_mpc, lo, hi, e) in enumerate(r.setpoints):
+        if t in gate_steps:
+            assert r.gated[t] and e == pytest.approx(float(np.clip(e_mpc, lo, hi)))
+        else:
+            assert not r.gated[t]
+    assert any(e != pytest.approx(float(np.clip(m, lo, hi))) for m, lo, hi, e in r.setpoints[:10])
+    # without a gate the same task is not held back, and the regime signals are in the observation
+    r2 = run_residual(task, lambda obs: 1.0, EnvConfig(), ResidualConfig(rho=0.5))
+    assert not any(r2.gated)
+    assert np.isfinite(r2.extra).all() and (r2.extra[-3:] != 0).any()
+
+
+def test_gate_needs_the_detector_output(task):
+    with pytest.raises(ValueError, match="detector"):
+        run_residual(task, lambda obs: 0.0, EnvConfig(), ResidualConfig(gate="q99"))
