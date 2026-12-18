@@ -19,8 +19,16 @@ between USEP and the reserve price, estimated from the PIT scores on the fit dat
 quantile function. The quantile function is linear between TAUS and flat outside [TAUS[0], TAUS[-1]], so
 the extreme 2% tails are cut: scenario means are slightly low in spike-prone hours.
 
-Tests: tests/forecast/test_quantile.py (no look-ahead, fit/predict shapes, calibration on synthetic data).
+Cross-fitting (reports/13_mpc_residual): `exclude` drops every training row whose target lies in one of the given
+[start, end) ranges, so a model can forecast inside those ranges out of sample (forecast/crossfit.py). With no
+ranges the fit is unchanged (same random draws). `with_series` applies a fitted model to another price series, e.g.
+an augmented copy of the training prices; the features still read only prices at or before `now`.
+
+Tests: tests/forecast/test_quantile.py (no look-ahead, fit/predict shapes, calibration on synthetic data) and
+tests/forecast/test_crossfit.py (exclusion, other series, level equivariance).
 """
+import copy
+
 import numpy as np
 import pandas as pd
 from scipy.optimize import linprog
@@ -92,21 +100,48 @@ class QuantileForecast:
     method = "qr_median"
 
     def __init__(self, market: pd.DataFrame, fit_end: pd.Timestamp, cols=COLS, halflife_days: float = 3.0,
-                 taus=TAUS, max_rows: int = 12000, origin_stride: int = 4, seed: int = 0):
-        idx = pd.DatetimeIndex(market["interval_start"])
-        if not (idx[1:] - idx[:-1] == STEP).all():
-            raise ValueError("market must be a complete half-hourly grid")
-        self.t0, self.cols, self.halflife_days, self.taus = idx[0], tuple(cols), halflife_days, tuple(taus)
+                 taus=TAUS, max_rows: int = 12000, origin_stride: int = 4, seed: int = 0, exclude=()):
+        self.cols, self.halflife_days, self.taus = tuple(cols), halflife_days, tuple(taus)
+        self._set_series(market)
         self.fit_end = pd.Timestamp(fit_end)
-        self.y = {c: market[c].to_numpy(float) for c in self.cols}
+        self.exclude = tuple((pd.Timestamp(a), pd.Timestamp(b)) for a, b in exclude)
         self.max_rows, self.origin_stride, self.seed = max_rows, origin_stride, seed
         self.coef: dict[str, np.ndarray] = {}  # col -> (n_buckets, n_taus, N_FEATURES)
         self.rho_time: dict[str, float] = {}
         self.rho_cross = 0.0
 
+    def _set_series(self, market: pd.DataFrame):
+        idx = pd.DatetimeIndex(market["interval_start"])
+        if not (idx[1:] - idx[:-1] == STEP).all():
+            raise ValueError("market must be a complete half-hourly grid")
+        self.t0 = idx[0]
+        self.y = {c: market[c].to_numpy(float) for c in self.cols}
+
+    def with_series(self, market: pd.DataFrame) -> "QuantileForecast":
+        """The same fitted model, forecasting from another price series (complete half-hourly grid)."""
+        if not self.coef:
+            raise RuntimeError("fit() first")
+        new = copy.copy(self)
+        new._set_series(market)
+        return new
+
+    def history(self, col: str, now: pd.Timestamp, n: int) -> np.ndarray:
+        """The last `n` prices up to and including `now` (fewer if the series starts later)."""
+        n0 = int(self._pos([now])[0])
+        return self.y[col][max(n0 - n + 1, 0):n0 + 1]
+
     # ----------------------------------------------------------------------------- fitting
     def _pos(self, ts) -> np.ndarray:
         return np.asarray((pd.DatetimeIndex(ts) - self.t0) / STEP).round().astype(int)
+
+    def target_ok(self, m: np.ndarray) -> np.ndarray:
+        """False for target positions inside an excluded range."""
+        m = np.asarray(m)
+        ok = np.ones(m.shape, bool)
+        for a, b in self.exclude:
+            lo, hi = self._pos([a, b])
+            ok &= (m < lo) | (m >= hi)
+        return ok
 
     def _training_rows(self, col: str, rng: np.random.Generator, per_bucket: int):
         end = int(self._pos([self.fit_end])[0])  # targets must have position < end
@@ -118,7 +153,7 @@ class QuantileForecast:
             lo, hi = BUCKET_EDGES[b], BUCKET_EDGES[b + 1] if b < n_buckets - 1 else h_max
             o = rng.choice(origins, size=min(len(origins), per_bucket * 2), replace=True)
             hh = rng.integers(lo, hi, size=len(o))
-            keep = o + hh < end
+            keep = (o + hh < end) & self.target_ok(o + hh)
             o, hh = o[keep], hh[keep]
             f, scale = features(self.y[col], o, hh, self.halflife_days)
             target = self.y[col][o + hh] / scale
@@ -139,6 +174,7 @@ class QuantileForecast:
     def _estimate_dependence(self, rng: np.random.Generator, n_origins: int = 300, horizon: int = 48):
         end = int(self._pos([self.fit_end])[0])
         pool = np.arange(MIN_HISTORY, end - horizon - 1)
+        pool = pool[self.target_ok(pool + 1) & self.target_ok(pool + horizon)]
         origins = rng.choice(pool, size=min(n_origins, len(pool)), replace=False)
         z = {}
         for col in self.cols:

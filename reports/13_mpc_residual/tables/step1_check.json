@@ -1,0 +1,39 @@
+{
+  "zero_action": {
+    "weeks": 12,
+    "mean_net_per_port_day": 3.6676643843508767,
+    "ref_mean_net_per_port_day": 3.6676643843508767,
+    "max_abs_week_diff": 0.0,
+    "unmet_kwh": 1.6742600676624038e-08,
+    "ms_per_step": 14.05505425322391
+  },
+  "random_actions": {
+    "tasks": 12,
+    "kinds": [
+      "level",
+      "none",
+      "spike"
+    ],
+    "max_unmet_kwh": 1.480349875668252e-09,
+    "max_unmet_ontime_kwh": 1.480349875668252e-09,
+    "out_of_band_steps": 0,
+    "il_activations_when_p1": 1866,
+    "mean_build_s": 0.20637073958346264
+  },
+  "pool_check": {
+    "tasks": 9,
+    "wall_s": 5.68350483300037,
+    "workers": 9,
+    "steps_per_task": [
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336,
+      336
+    ]
+  }
+}
