@@ -1,6 +1,6 @@
 import pytest
 
-from sg_ev_rl.rl.train_service import dual_step
+from sg_ev_rl.rl.lagrange import check_update, dual_step
 
 
 def test_plain_rule_unchanged():
@@ -16,6 +16,7 @@ def test_normalized_step_is_bounded_both_ways():
 
 
 def test_unknown_rule():
-    from sg_ev_rl.rl.train_service import LagrangeCallback
-    with pytest.raises(ValueError):
-        LagrangeCallback({"unmet": 0.05}, {"unmet": 0.1}, 20.0, {"unmet": 0.0}, update="pid")
+    with pytest.raises(ValueError, match="unknown lagrange update"):
+        check_update("pid")
+    with pytest.raises(ValueError, match="unknown lagrange update"):
+        dual_step(1.0, 0.1, 0.05, 0.25, 20.0, "pid")

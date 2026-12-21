@@ -33,13 +33,8 @@ from sg_ev_rl.market.paths import runs_dir
 from sg_ev_rl.sim.service_env import ServiceEnv
 
 from .common import load_context
+from .lagrange import check_update, dual_step
 from .service_common import env_config, run_service_policy, service_episodes, service_sampler
-
-
-def dual_step(lam: float, cost: float, budget: float, lr: float, lam_max: float, update: str = "plain") -> float:
-    """One dual-ascent step on a penalty weight (see the module docstring for the two rules)."""
-    g = cost - budget if update == "plain" else float(np.clip(cost / budget - 1.0, -1.0, 1.0))
-    return float(np.clip(lam + lr * g, 0.0, lam_max))
 
 
 class LagrangeCallback(BaseCallback):
@@ -47,8 +42,7 @@ class LagrangeCallback(BaseCallback):
 
     def __init__(self, budgets: dict, lr: dict, lam_max: float, lam0: dict, update: str = "plain"):
         super().__init__()
-        if update not in ("plain", "normalized"):
-            raise ValueError(f"unknown lagrange update {update!r}")
+        check_update(update)
         self.budgets, self.lr, self.lam_max, self.update = budgets, lr, lam_max, update
         self.lam = dict(lam0)
         self.sums = {k: 0.0 for k in budgets}

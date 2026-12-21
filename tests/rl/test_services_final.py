@@ -177,9 +177,9 @@ def test_cli_incremental_merge_end_to_end(market, tmp_path, monkeypatch):
     monkeypatch.setenv("SG_RUNS_ROOT", str(tmp_path / "runs"))
     monkeypatch.setattr(SF, "load_context", lambda: ctx)
     monkeypatch.setattr(SF, "service_episodes", lambda c, split, n_ports, n_days, limit=None: eps[:limit])
-    monkeypatch.setattr(SF.PPO, "load", lambda path, device="cpu": _ConstPolicy(
-        [0.1 if "seed0" in str(path) else 0.3, -1.0, -1.0, -1.0]
-    ))
+    monkeypatch.setattr(
+        SF, "_load_ppo", lambda path: _ConstPolicy([0.1 if "seed0" in str(path) else 0.3, -1.0, -1.0, -1.0])
+    )
     monkeypatch.setattr("sys.argv", [
         "services_final", "--out", str(out), "--configs", str(cfg_dir),
         "--splits", "validation", "--methods", "PPO_M3b",

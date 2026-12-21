@@ -17,7 +17,6 @@ from pathlib import Path
 
 import pandas as pd
 import yaml
-from stable_baselines3 import PPO
 
 from sg_ev_rl.forecast.prices import PriceForecast
 from sg_ev_rl.market.paths import runs_dir
@@ -158,6 +157,12 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
     return t.loc[[n for n in ORDER if n in t.index]]
 
 
+def _load_ppo(path: Path):
+    from stable_baselines3 import PPO
+
+    return PPO.load(path, device="cpu")
+
+
 def load_models(config_dir: Path, which: set[str] | None = None) -> dict:
     out = {}
     for label, stem in METHODS.items():
@@ -168,7 +173,7 @@ def load_models(config_dir: Path, which: set[str] | None = None) -> dict:
         for s in c["seeds"]:
             p = runs_dir("ppo") / f"{stem}_seed{s}" / "best_model.zip"
             if p.exists():
-                seeds[s] = PPO.load(p, device="cpu")
+                seeds[s] = _load_ppo(p)
         if which is not None and len(seeds) < len(c["seeds"]):
             missing = [s for s in c["seeds"] if s not in seeds]
             raise FileNotFoundError(f"missing best_model.zip for {label} seed(s) {missing} in {runs_dir('ppo')}")
