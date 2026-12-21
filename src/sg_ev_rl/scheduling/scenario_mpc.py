@@ -185,14 +185,13 @@ class ScenarioMPC(RollingMPC):
         self.name = f"B4_mpc_scen{n_scenarios}_aggregate"
 
     def plan(self, core: FleetCore):
-        ep, t, cfg = core.ep, core.t, core.cfg
+        ep, cfg = core.ep, core.cfg
         n = len(ep.sessions)
         x, q, d = np.zeros(n), np.zeros(n), np.zeros(n)
-        idx = np.flatnonzero((core.avail[:, t] > 0) & (core.remaining > TOL))
+        idx = np.flatnonzero(core.connected() & (core.remaining > TOL))
         if not len(idx):
             return x, q, d
-        end = int(core.last[idx].max()) + 1
-        sub = self._sub_episode(core, idx, end)
+        sub = self._sub_episode(core, idx)
         usep, conres, risk = self._scenarios(core, sub)
         t0 = time.perf_counter()
         res = solve_scenario_lp(sub, usep, conres, ServiceConfig(
@@ -201,7 +200,7 @@ class ScenarioMPC(RollingMPC):
         st = self.stats
         st.solves += 1
         st.solve_s += time.perf_counter() - t0
-        st.max_evs, st.max_steps = max(st.max_evs, len(idx)), max(st.max_steps, end - t)
+        st.max_evs, st.max_steps = max(st.max_evs, len(idx)), max(st.max_steps, sub.n_steps)
         x[idx], q[idx] = res.charge0, res.il0
         return x, q, d
 

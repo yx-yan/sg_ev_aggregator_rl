@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 import gymnasium as gym
 import numpy as np
+import pandas as pd
 
 from sg_ev_rl.dispatch.llf import Envelope, dispatch, envelope
 from sg_ev_rl.scenarios.episodes import DT_H, Episode
@@ -82,9 +83,16 @@ class FleetCore:
         # the declared / estimated one of Episode.avail_after_plan. Charging limits and unmet energy always use
         # the actual availability, so a car that leaves before its believed departure can leave unmet energy.
         if episode.avail_after_plan is None:
+            self.avail_now = self.avail
             self.avail_after = np.cumsum(self.avail[:, ::-1], axis=1)[:, ::-1] - self.avail
         else:
             self.avail_after = episode.avail_after_plan
+            # With an uncertain departure, only presence and arrival are observable. Request charging
+            # until the step ends (or the need is met). An unplug can truncate delivery in _apply.
+            arrival = ((episode.sessions["arrival_ts"] - episode.timestamps[0])
+                       / pd.Timedelta(hours=DT_H)).to_numpy(float)
+            until_end = 1 + np.arange(episode.n_steps) - arrival[:, None]
+            self.avail_now = np.where(self.avail > 0, np.clip(until_end, 0, 1), 0)
         self.last = episode.last_step
         self.remaining = episode.need_kwh.copy()
         s = episode.sessions
@@ -105,10 +113,10 @@ class FleetCore:
         return self.t >= self.ep.n_steps
 
     def connected(self) -> np.ndarray:
-        return self.avail[:, self.t] > 0
+        return self.avail_now[:, self.t] > 0
 
     def envelope(self) -> Envelope:
-        return envelope(self.remaining, self.p_max, self.avail[:, self.t], self.avail_after[:, self.t],
+        return envelope(self.remaining, self.p_max, self.avail_now[:, self.t], self.avail_after[:, self.t],
                         self.cfg.eta_charge, DT_H, self.cfg.dispatch_priority)
 
     def step_energy(self, energy_kwh: float, il_share: float = 0.0) -> dict:
@@ -127,7 +135,7 @@ class FleetCore:
         MPC); limits are checked. Without a discharge, charging is capped at the remaining need (charge only);
         with one, at the battery ceiling instead, so a V2G EV may charge to discharge later."""
         env = self.envelope()
-        cap_now = self.p_max * self.avail[:, self.t] * DT_H
+        cap_now = self.p_max * self.avail_now[:, self.t] * DT_H
         upper = env.upper
         d = np.zeros_like(x)
         if discharge is not None:
@@ -165,6 +173,11 @@ class FleetCore:
     def _apply(self, x: np.ndarray, env: Envelope, setpoint: float, q: np.ndarray,
                d: np.ndarray | None = None) -> dict:
         t = self.t
+        if self.ep.avail_after_plan is not None:
+            # No redistribution using hindsight. Credit IL only on the load actually drawn.
+            cap = self.p_max * self.avail[:, t] * DT_H
+            x = np.minimum(x, cap)
+            q = np.minimum(q, self.il_max(x, d))
         d = np.zeros_like(x) if d is None else d
         activated = bool(q.sum() > 0 and self.rng.random() < self.cfg.il_activation_prob)
         if activated:
