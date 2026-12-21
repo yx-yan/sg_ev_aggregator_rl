@@ -78,8 +78,13 @@ class FleetCore:
         self.rng = np.random.default_rng(seed)
         self.p_max = episode.p_max
         self.avail = episode.avail
-        # availability summed over the steps after t, per EV
-        self.avail_after = np.cumsum(self.avail[:, ::-1], axis=1)[:, ::-1] - self.avail
+        # availability summed over the steps after t, per EV, as the controller believes it: the actual one, or
+        # the declared / estimated one of Episode.avail_after_plan. Charging limits and unmet energy always use
+        # the actual availability, so a car that leaves before its believed departure can leave unmet energy.
+        if episode.avail_after_plan is None:
+            self.avail_after = np.cumsum(self.avail[:, ::-1], axis=1)[:, ::-1] - self.avail
+        else:
+            self.avail_after = episode.avail_after_plan
         self.last = episode.last_step
         self.remaining = episode.need_kwh.copy()
         s = episode.sessions

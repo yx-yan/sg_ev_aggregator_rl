@@ -78,8 +78,9 @@ class RollingMPC:
         idx = np.flatnonzero((core.avail[:, t] > 0) & active)
         if not len(idx):
             return x, q, d
-        end = int(core.last[idx].max()) + 1
-        sub = self._sub_episode(core, idx, end)
+        avail = planning_avail(core, idx)
+        end = core.t + avail.shape[1]
+        sub = self._sub_episode(core, idx, end, avail)
         t0 = time.perf_counter()
         res = solve_service_lp(sub, ServiceConfig(
             interruptible_load=True, v2g=self.v2g, eta_charge=cfg.eta_charge, eta_discharge=cfg.eta_discharge,
@@ -93,10 +94,11 @@ class RollingMPC:
         x[idx], q[idx], d[idx] = res.charge[:, 0], res.il_kw[:, 0], res.discharge[:, 0]
         return x, q, d
 
-    def _sub_episode(self, core: FleetCore, idx: np.ndarray, end: int) -> Episode:
-        """The connected EVs from their current state to the last departure, with forecast prices."""
+    def _sub_episode(self, core: FleetCore, idx: np.ndarray, end: int, avail: np.ndarray | None = None) -> Episode:
+        """The connected EVs from their current state to the last (believed) departure, with forecast prices."""
         ep, t, eta = core.ep, core.t, core.cfg.eta_charge
-        avail = core.avail[idx, t:end]
+        if avail is None:
+            avail = core.avail[idx, t:end]
         cap = ep.p_max[idx] * avail.sum(axis=1) * DT_H
         remaining = np.clip(core.remaining[idx], 0, None)
         if self.v2g:
@@ -121,6 +123,23 @@ class RollingMPC:
                        contingency_reserve_price=conres, timestamps=steps,
                        regulation_price=ep.regulation_price[t:end], demand_gross_mw=ep.demand_gross_mw[t:end],
                        usep_pct_7d=ep.usep_pct_7d[t:end])
+
+
+def planning_avail(core: FleetCore, idx: np.ndarray) -> np.ndarray:
+    """Availability of EVs `idx` from now to their last departure, as the controller sees it.
+
+    With actual departures (Episode.avail_after_plan None) this is the episode's availability. Otherwise the
+    current step is observed and the believed share left after it (FleetCore.avail_after) is laid out as full
+    steps followed by one partial step.
+    """
+    t, T = core.t, core.ep.n_steps
+    if core.ep.avail_after_plan is None:
+        return core.avail[idx, t:int(core.last[idx].max()) + 1]
+    after = np.clip(core.avail_after[idx, t], 0, T - 1 - t)
+    width = 1 + int(np.ceil(after.max() - 1e-9))
+    k = np.arange(width - 1)[None, :]
+    rows = np.clip(after[:, None] - k, 0.0, 1.0)
+    return np.concatenate([core.avail[idx, t][:, None], rows], axis=1)
 
 
 def run_mpc(ep: Episode, mpc: RollingMPC, cfg: EnvConfig = EnvConfig(), seed: int | None = None) -> FleetCore:
