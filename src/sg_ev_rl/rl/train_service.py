@@ -4,7 +4,12 @@
     M2  safety layer (projection onto the feasible envelope and capped offers)
     M3  PPO-Lagrangian: the M1 interface; after every rollout the multipliers are updated by dual ascent,
             lambda_k <- clip(lambda_k + lr_k * (mean constraint cost per step - budget_k), 0, lambda_max)
-        on on-time unmet energy and IL / regulation shortfall (kWh per step, from the rollout infos)
+        on on-time unmet energy and IL / regulation shortfall (kWh per step, from the rollout infos).
+        With lagrange.update = "normalized" (M3b, configs/rl/ppo_services_m3b.yaml) the step is scaled by the
+        budget and bounded,
+            lambda_k <- clip(lambda_k + lr_k * clip(cost_k / budget_k - 1, -1, 1), 0, lambda_max),
+        so one rollout moves lambda by at most lr_k S$/kWh. The plain rule above sent lambda to lambda_max at the
+        first update (early violations are ~800 times the budget) and it stayed there (reports/6_services).
 
 Model selection uses the fixed validation episodes only: lowest net cost among checkpoints whose on-time unmet
 energy and shortfall per step are within budget (else the lowest constraint violation). No test data is used.
@@ -28,15 +33,17 @@ from sg_ev_rl.market.paths import runs_dir
 from sg_ev_rl.sim.service_env import ServiceEnv
 
 from .common import load_context
+from .lagrange import check_update, dual_step
 from .service_common import env_config, run_service_policy, service_episodes, service_sampler
 
 
 class LagrangeCallback(BaseCallback):
     """Dual ascent on the penalty weights of every training env (M3)."""
 
-    def __init__(self, budgets: dict, lr: dict, lam_max: float, lam0: dict):
+    def __init__(self, budgets: dict, lr: dict, lam_max: float, lam0: dict, update: str = "plain"):
         super().__init__()
-        self.budgets, self.lr, self.lam_max = budgets, lr, lam_max
+        check_update(update)
+        self.budgets, self.lr, self.lam_max, self.update = budgets, lr, lam_max, update
         self.lam = dict(lam0)
         self.sums = {k: 0.0 for k in budgets}
         self.n = 0
@@ -56,7 +63,7 @@ class LagrangeCallback(BaseCallback):
         row = {"timesteps": self.num_timesteps}
         for k in self.budgets:
             c = self.sums[k] / max(self.n, 1)
-            self.lam[k] = float(np.clip(self.lam[k] + self.lr[k] * (c - self.budgets[k]), 0, self.lam_max))
+            self.lam[k] = dual_step(self.lam[k], c, self.budgets[k], self.lr[k], self.lam_max, self.update)
             row[f"{k}_per_step"], row[f"lambda_{k}"] = c, self.lam[k]
         self.history.append(row)
         self.sums = {k: 0.0 for k in self.budgets}
@@ -125,7 +132,7 @@ def main():
     lag = None
     if env_cfg.method == "M3":
         lag = LagrangeCallback(budgets, cfg["lagrange"]["lr"], cfg["lagrange"]["lam_max"],
-                               cfg["lagrange"]["lam0"])
+                               cfg["lagrange"]["lam0"], cfg["lagrange"].get("update", "plain"))
         cbs.append(lag)
     p = dict(cfg["ppo"])
     arch = p.pop("net_arch")
