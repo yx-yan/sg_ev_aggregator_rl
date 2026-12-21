@@ -39,6 +39,11 @@
       0,
       1,
       2
+    ],
+    "PPO_M3b": [
+      0,
+      1,
+      2
     ]
   },
   "train_minutes": {
@@ -56,6 +61,11 @@
       305.5,
       306.0,
       305.2
+    ],
+    "PPO_M3b": [
+      96.3,
+      96.3,
+      96.2
     ]
   },
   "timing": {
@@ -104,6 +114,11 @@
         "wall_s": 5.438534667995555,
         "decisions": 12096,
         "ms_per_decision": 0.45
+      },
+      "PPO_M3b": {
+        "wall_s": 3.662827920001291,
+        "decisions": 12096,
+        "ms_per_decision": 0.303
       }
     },
     "test": {
@@ -151,6 +166,11 @@
         "wall_s": 9.7697923300002,
         "decisions": 22176,
         "ms_per_decision": 0.441
+      },
+      "PPO_M3b": {
+        "wall_s": 6.737353041997267,
+        "decisions": 22176,
+        "ms_per_decision": 0.304
       }
     }
   },
