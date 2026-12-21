@@ -1,0 +1,38 @@
+{
+  "validation/B1_il": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  },
+  "validation/B4_mpc": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  },
+  "validation/B1_uncontrolled": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  },
+  "test/B1_il": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  },
+  "test/B4_mpc": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  },
+  "test/B1_uncontrolled": {
+    "max_abs_diff_net_cost_sgd": 0.0,
+    "max_abs_diff_il_revenue_sgd": 0.0,
+    "max_abs_diff_energy_kwh": 0.0,
+    "max_abs_diff_unmet_kwh": 0.0
+  }
+}

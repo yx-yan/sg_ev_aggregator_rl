@@ -55,6 +55,9 @@ class Episode:
     il_call: np.ndarray | None = None  # bool per step: the IL offer is activated
     reg_signal: np.ndarray | None = None  # regulation deployment per step, share of the offer, -1..1
     dr_event: np.ndarray | None = None  # bool per step: demand response event (announced day-ahead)
+    # departure information of the fleet controller (scenarios/departure_info.py): plugged-in share the controller
+    # believes is left after each step, per session; None = it knows the actual departures (avail)
+    avail_after_plan: np.ndarray | None = None
 
     @property
     def p_max(self) -> np.ndarray:
